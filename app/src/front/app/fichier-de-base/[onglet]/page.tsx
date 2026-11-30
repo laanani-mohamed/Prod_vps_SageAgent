@@ -28,7 +28,9 @@ export default async function FichierDeBase({ params, searchParams }: { params: 
 
   const n = await vue('compteurs')
   const haut = <>
-    <Entete titre="Fichier de Base" sousTitre="Référentiel Sage : articles, tiers, dépôts et familles" />
+    {collab
+      ? <Entete titre="Catalogue articles" sousTitre="Articles, clients et familles : prix de vente et stock disponible" />
+      : <Entete titre="Fichier de Base" sousTitre="Référentiel Sage : articles, tiers, dépôts et familles" />}
     <Onglets items={Object.entries(ONGLETS).map(([c, nom]) => ({
       nom, nombre: n[c], href: `/fichier-de-base/${c}`, actif: c === onglet, interdit: collab && DIRECTEUR.includes(c),
     }))} />
@@ -54,10 +56,10 @@ export default async function FichierDeBase({ params, searchParams }: { params: 
         <Legende aide="Cliquez sur un article pour voir ses statistiques" n={r.lignes.length} total={r.total} quoi="articles" />
         <Tableau
           colonnes={[{ nom: 'Réf.', largeur: '140px' }, { nom: 'Désignation' }, { nom: 'Famille', largeur: '110px' },
-            { nom: 'Prix achat', droite: true, largeur: '110px' }, { nom: 'Prix vente', droite: true, largeur: '110px' }, { nom: 'Stock actuel', droite: true, largeur: '110px' }]}
+            ...(collab ? [] : [{ nom: 'Prix achat', droite: true, largeur: '110px' }]), { nom: 'Prix vente', droite: true, largeur: '110px' }, { nom: 'Stock actuel', droite: true, largeur: '110px' }]}
           lignes={r.lignes.map((l: any) => ({
             cle: l.ar_ref, actif: l.ar_ref === ref, href: lien(chemin, p, { art: l.ar_ref }),
-            cellules: [l.ar_ref, l.ar_design, l.fa_codefamille, mad(l.ar_prixach), mad(l.ar_prixven), entier(l.qte_stock_totale)],
+            cellules: [l.ar_ref, l.ar_design, l.fa_codefamille, ...(collab ? [] : [mad(l.ar_prixach)]), mad(l.ar_prixven), entier(l.qte_stock_totale)],
           }))}
           vide="Aucun article pour ces filtres."
         />
@@ -72,31 +74,31 @@ export default async function FichierDeBase({ params, searchParams }: { params: 
             </div>
             {periode}
           </div>
-          {a.article.prix_achat === 0 && (
+          {!collab && a.article.prix_achat === 0 && (
             <p className="carte refus">Prix d&apos;achat non renseigné dans Sage (0,00) : le coût d&apos;achat, la marge et la rentabilité ne sont pas fiables pour cet article.</p>
           )}
           <Kpis items={[
             { nom: 'Stock actuel', v: entier(a.article.stock), sous: 'tous dépôts' },
             { nom: 'Quantité vendue', v: entier(a.kpis.quantite_vendue), sous: 'factures de vente' },
             { nom: 'CA HT', v: `${mad(a.kpis.ca_ht)} MAD` },
-            { nom: "Coût d'achat total", v: mad(a.kpis.cout_achat), sous: "quantité × prix d'achat" },
+            ...(collab ? [] : [{ nom: "Coût d'achat total", v: mad(a.kpis.cout_achat), sous: "quantité × prix d'achat" }]),
           ]} />
-          <Kpis items={[
+          {!collab && <Kpis items={[
             { nom: 'Marge brute', v: `${mad(a.kpis.marge_brute)} MAD` },
             { nom: 'Taux de marge', v: pct(a.kpis.taux_marge_pct) },
             { nom: 'Rentabilité globale', v: pct(a.kpis.rentabilite_pct), sous: a.kpis.rentabilite_pct == null ? "coût d'achat nul" : 'marge ÷ coût' },
-          ]} />
+          ]} />}
           <div className="grille">
             <SousBloc titre="Top 5 clients (ventes)">
               <Tableau colonnes={[{ nom: 'Client' }, { nom: 'Qté', droite: true, largeur: '80px' }, { nom: 'CA HT', droite: true, largeur: '120px' }]}
                 lignes={a.top_clients.map((c: any) => ({ cle: c.client, cellules: [c.client, entier(c.qte), mad(c.ca)] }))} vide="Aucune vente sur la période." />
             </SousBloc>
-            <SousBloc titre="Détail du stock (dépôts)">
-              {a.depots === null ? <Interdit /> : (
+            {a.depots !== null && (   // null pour un collaborateur (stock par dépôt réservé au directeur) : bloc masqué
+              <SousBloc titre="Détail du stock (dépôts)">
                 <Tableau colonnes={[{ nom: 'Dépôt' }, { nom: 'Quantité', droite: true, largeur: '110px' }]}
                   lignes={a.depots.map((d: any) => ({ cle: d.depot, cellules: [d.depot, entier(d.qte)] }))} />
-              )}
-            </SousBloc>
+              </SousBloc>
+            )}
           </div>
         </Carte>
       )}
@@ -222,9 +224,9 @@ export default async function FichierDeBase({ params, searchParams }: { params: 
       {r.articles && (
         <Carte titre={`Articles des familles sélectionnées : ${choix.join(', ')}`} note={`${entier(r.articles.total)} articles · triés par stock`}>
           <Tableau
-            colonnes={[{ nom: 'Réf.', largeur: '140px' }, { nom: 'Nom article' }, { nom: 'Famille', largeur: '110px' }, { nom: 'Prix achat', droite: true, largeur: '110px' },
+            colonnes={[{ nom: 'Réf.', largeur: '140px' }, { nom: 'Nom article' }, { nom: 'Famille', largeur: '110px' }, ...(collab ? [] : [{ nom: 'Prix achat', droite: true, largeur: '110px' }]),
               { nom: 'Prix vente', droite: true, largeur: '110px' }, { nom: 'Stock actuel', droite: true, largeur: '110px' }]}
-            lignes={r.articles.lignes.map((a: any) => ({ cle: a.ar_ref, cellules: [a.ar_ref, a.ar_design, a.fa_codefamille, mad(a.ar_prixach), mad(a.ar_prixven), entier(a.qte_stock_totale)] }))}
+            lignes={r.articles.lignes.map((a: any) => ({ cle: a.ar_ref, cellules: [a.ar_ref, a.ar_design, a.fa_codefamille, ...(collab ? [] : [mad(a.ar_prixach)]), mad(a.ar_prixven), entier(a.qte_stock_totale)] }))}
           />
           <Pagination total={r.articles.total} page={r.articles.page} taille={r.articles.taille_page} href={(x) => lien(chemin, p, { page_articles: x })} />
         </Carte>

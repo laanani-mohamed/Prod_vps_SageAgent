@@ -90,7 +90,8 @@ export default async function Documents({ domaine, p, chemin }: { domaine: 0 | 1
   const defaut = anneeEnCours()
   const analyse = lire(p, 'vue') === 'analyse'
   const du = lire(p, 'du') || defaut.debut, au = lire(p, 'au') || defaut.fin
-  const entete = <Entete titre={cfg.titre} sousTitre={cfg.sous} actions={<Periode p={p} du={du} au={au} label={analyse ? "Période d'analyse" : 'Période'} />} />
+  // Collaborateur : ses propres pièces (périmètre imposé par l'API), sans la colonne ni le filtre Commercial
+  const entete = <Entete titre={collab ? 'Mes ventes' : cfg.titre} sousTitre={cfg.sous} actions={<Periode p={p} du={du} au={au} label={analyse ? "Période d'analyse" : 'Période'} />} />
   if (collab && domaine === 1) return <Page theme={domaine === 1 ? 'rouge' : 'emeraude'}>{entete}<Interdit /></Page>
   // Vue : documents (liste et détail) ou analyse
   const vues = (
@@ -136,12 +137,12 @@ export default async function Documents({ domaine, p, chemin }: { domaine: 0 | 1
           <span>{entier(r.lignes.length)} sur {entier(r.total)} documents</span>
         </div>
         <Tableau
-          colonnes={[{ nom: 'N° pièce', largeur: '108px' }, { nom: 'Date', largeur: '96px' }, { nom: 'Commercial', largeur: '140px' }, { nom: cfg.code, largeur: '120px' },
+          colonnes={[{ nom: 'N° pièce', largeur: '108px' }, { nom: 'Date', largeur: '96px' }, ...(collab ? [] : [{ nom: 'Commercial', largeur: '140px' }]), { nom: cfg.code, largeur: '120px' },
             { nom: cfg.tiers }, { nom: 'Montant HT', droite: true, largeur: '112px' }, { nom: 'TVA', droite: true, largeur: '96px' },
             { nom: 'TTC', droite: true, largeur: '112px' }, { nom: 'Reste à payer', droite: true, largeur: '116px' }]}
           lignes={r.lignes.map((l: any) => ({
             cle: l.do_piece, actif: l === choisi, href: lien(chemin, p, { piece_doc: l.do_piece }),
-            cellules: [l.do_piece, date(l.date), l.commercial, l.do_tiers, l.ct_intitule, mad(l.do_totalht), mad(l.tva), mad(l.do_totalttc),
+            cellules: [l.do_piece, date(l.date), ...(collab ? [] : [l.commercial]), l.do_tiers, l.ct_intitule, mad(l.do_totalht), mad(l.tva), mad(l.do_totalttc),
               <span key="r" className={l.reste_a_payer > 0 ? 'mauvais fort' : undefined}>{mad(l.reste_a_payer)}</span>],
           }))}
           vide="Aucun document pour ces filtres."
@@ -154,7 +155,7 @@ export default async function Documents({ domaine, p, chemin }: { domaine: 0 | 1
             <div>
               <div className="sous-titre">Détails de la pièce</div>
               <h2>{doc.entete.piece} · {doc.entete.intitule ?? ''}</h2>
-              <p className="doux petit">{cfg.tiers} {doc.entete.tiers} · {doc.entete.type} du {date(doc.entete.date)} · Commercial {doc.entete.commercial}</p>
+              <p className="doux petit">{cfg.tiers} {doc.entete.tiers} · {doc.entete.type} du {date(doc.entete.date)}{collab ? '' : ` · Commercial ${doc.entete.commercial}`}</p>
             </div>
             {doc.entete.statut && <Puce ton={TON[doc.entete.statut as keyof typeof TON]}>{doc.entete.statut}</Puce>}
           </div>

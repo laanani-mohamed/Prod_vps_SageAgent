@@ -432,6 +432,21 @@ VUES = {
 }
 
 
+# Prix d'achat et coût / marge par article : réservés au directeur, retirés des vues du catalogue pour un collaborateur
+# (la marge globale de ses ventes, vues tdb_plus / analyse_ventes, reste visible).
+COUTS_ARTICLE = {"ar_prixach", "prix_achat", "cout_achat", "marge_brute", "taux_marge_pct", "rentabilite_pct"}
+VUES_CATALOGUE = {"articles", "article", "familles"}
+
+
+def sans_couts(x):
+    """Copie de `x` sans les clés de COUTS_ARTICLE, à toute profondeur."""
+    if isinstance(x, dict):
+        return {k: sans_couts(v) for k, v in x.items() if k not in COUTS_ARTICLE}
+    if isinstance(x, list):
+        return [sans_couts(v) for v in x]
+    return x
+
+
 def reservee_directeur(nom: str, f: dict) -> bool:
     """Vue sans commercial (stock, achats, fournisseurs) : refusée à un collaborateur."""
     return (nom in {"depots", "stock_etat", "stock_alertes", "plan_depots"} | vues_analyse.RESERVEES_DIRECTEUR

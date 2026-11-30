@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import Page from '../components/Page'
-import { Carte, Entete, Interdit, Kpis, Onglets, Periode, Puce, Tableau } from '../components/ui'
+import { Barres, Carte, Colonnes, Entete, Kpis, Onglets, Periode, Pile, Puce, SousBloc, Tableau } from '../components/ui'
 import { api, estCollaborateur, session, vue } from '../lib/api'
 import { annees, court, date, decaler, entier, mad, montant, pct } from '../lib/format'
 import { anneeEnCours, lien, lire, type Params } from '../lib/params'
@@ -105,7 +105,7 @@ async function ProgressionCA({ ventes, objectif, p, du, au, client }: {
   )
 }
 
-async function Classements({ analytique, plus, p, collab }: { analytique: Promise<any>; plus: Promise<any>; p: Params; collab: boolean }) {
+async function Classements({ analytique, plus, p }: { analytique: Promise<any>; plus: Promise<any>; p: Params }) {
   const a = await analytique
   const onglet = (lire(p, 'classement') || 'clients') as keyof typeof CLASSEMENTS
   const lignes = onglet === 'fournisseurs'
@@ -116,12 +116,12 @@ async function Classements({ analytique, plus, p, collab }: { analytique: Promis
   const maxPct = Math.max(...lignes.map((l: any) => l.pct ?? 0), 1)
   const onglets = (
     <Onglets items={Object.entries(CLASSEMENTS).map(([cle, nom]) => ({
-      nom, href: lien('/', p, { classement: cle }), actif: onglet === cle, interdit: collab && cle === 'fournisseurs',
+      nom, href: lien('/', p, { classement: cle }), actif: onglet === cle,
     }))} />
   )
   return (
     <Carte titre="Classements" note={onglets}>
-      {collab && onglet === 'fournisseurs' ? <Interdit /> : onglet === 'commerciaux' ? <TopCommerciaux plus={plus} /> : (
+      {onglet === 'commerciaux' ? <TopCommerciaux plus={plus} /> : (
         <Tableau
           colonnes={[{ nom: '#', largeur: '40px' }, { nom: onglet === 'clients' ? 'Nom client' : onglet === 'familles' ? 'Famille' : 'Nom fournisseur' },
             { nom: onglet === 'fournisseurs' ? 'Encours' : 'CA HT', droite: true, largeur: '108px' },
@@ -215,6 +215,73 @@ function Rythme({ rythme }: { rythme: any }) {
   )
 }
 
+/** Accueil d'un collaborateur : ses ventes, son portefeuille et ses encaissements. Vues tdb_plus, analyse_ventes et recouvrement,
+ *  périmètre co_no imposé par l'API ; chiffres recoupés en SQL direct le 30/11/2026. Sans l'objectif de l'entreprise (OBJECTIF_CA). */
+async function MonActivite({ p, du, au }: { p: Params; du: string; au: string }) {
+  const s = await session()
+  const f = { date_from: du, date_to: au }
+  const plus = vue('tdb_plus', f)
+  const [t, a, rec, moi] = await Promise.all([
+    plus, vue('analyse_ventes', f), vue('recouvrement', { ...f, domaine: 0 }),
+    api('/api/referentiel/collaborateurs', { client_schema: s.client, co_no: [s.coNo] }).catch(() => null),
+  ])
+  const brut: string | undefined = moi?.data?.[0]?.co_prenom   // Sage l'enregistre souvent en majuscules
+  const prenom = brut && brut.charAt(0) + brut.slice(1).toLowerCase()
+  const entete = <Entete sur="Mon activité" titre={prenom ? `Bonjour ${prenom}` : 'Mon activité'}
+    sousTitre={`Vos ventes, vos clients et vos encaissements, du ${date(du)} au ${date(au)}.`} actions={<Periode p={p} du={du} au={au} />} />
+  if (!t || !a || !rec) return <Page theme="indigo">{entete}<p className="vide">Indicateurs indisponibles.</p></Page>
+
+  const pan = t.panier, h = t.historique[0], acq = a.acquisition, mg = a.marges.total
+  const annee = Number(au.slice(0, 4))
+  const mois = (y: number) => a.saisonnalite.find((x: any) => x.annee === y)?.mois ?? []
+  const [n, n1] = [mois(annee), mois(annee - 1)]
+  const sansCout = a.marges.commerciaux.reduce((x: number, c: any) => x + (c.ca_sans_cout ?? 0), 0)
+  const liste = (titre: string, items: any[], detail: (c: any) => string) => (
+    <SousBloc titre={titre}>
+      <Tableau colonnes={[{ nom: 'Client' }, { nom: 'Repère', droite: true }]} vide="Aucun client."
+        lignes={items.slice(0, 3).map((c) => ({ cle: c.code, cellules: [c.nom, detail(c)] }))} />
+    </SousBloc>
+  )
+  return (
+    <Page theme="indigo">
+      {entete}
+      <Suspense fallback={null}><Alertes plus={plus} ruptures={null} /></Suspense>
+      <div className="grille">
+        <Carte titre="Mon chiffre d'affaires HT" note={h.evolution_pct != null &&
+          <Puce ton={h.evolution_pct < 0 ? 'mauvais' : 'bon'}>{pct(h.evolution_pct, true)} vs {annee - 1}</Puce>}>
+          <div className="grand-chiffre" title={`${mad(pan.ca_ht)} MAD HT, avoirs déduits`}>{montant(pan.ca_ht)[0]}<span className="unite">{montant(pan.ca_ht)[1]}</span></div>
+          <p className="doux petit">{court(h.ca_ht)} sur la même période en {annee - 1} (du {date(h.du)} au {date(h.au)})</p>
+          <Colonnes groupes={MOIS.slice(0, Number(au.slice(5, 7))).map((m, i) => ({ nom: m, a: n1[i] ?? 0, b: n[i] ?? 0 }))}
+            legende={{ a: String(annee - 1), b: String(annee) }} />
+        </Carte>
+        <Carte titre="Mes meilleurs clients" note="part de mon CA HT net">
+          <Barres items={a.concentration.premiers.map((c: any) => ({ nom: c.nom, v: c.ca_ht, libelle: `${court(c.ca_ht)} · ${pct(c.part)}` }))} />
+          <Link prefetch={false} href="/clients" className="petit fort">Voir mes {entier(acq.actifs_n)} clients actifs ›</Link>
+        </Carte>
+      </div>
+      <Kpis items={[
+        { nom: 'Factures', v: entier(pan.factures), sous: `${entier(pan.factures_n1)} en ${annee - 1} · hors avoirs` },
+        { nom: 'Panier moyen', v: `${mad(pan.panier_moyen)} MAD`, ton: pan.evolution_pct < 0 ? 'mauvais' : 'bon', sous: `${pct(pan.evolution_pct, true)} vs ${annee - 1}` },
+        { nom: 'Clients actifs', v: entier(acq.actifs_n), sous: `${entier(acq.actifs_n1)} en ${annee - 1} · ${entier(acq.nouveaux)} nouveaux` },
+        { nom: 'Marge brute', v: pct(mg.taux_marge), sous: `${court(mg.marge)}${sansCout > 0 ? ` · surestimée : ${court(sansCout)} de ventes sans coût connu` : ''}` },
+        { nom: 'Reste à encaisser', v: court(rec.reste), ton: 'mauvais', sous: `sur ${court(rec.ttc)} facturés TTC` },
+      ]} />
+      <Carte titre="Mon portefeuille" note={`clients actifs ${annee} comparés à la même période ${annee - 1}`}>
+        <Pile segments={[
+          { nom: 'Fidèles', v: acq.fideles, couleur: 'var(--accent)', libelle: entier(acq.fideles) },
+          { nom: 'Nouveaux', v: acq.nouveaux, couleur: '#53b3e6', libelle: entier(acq.nouveaux) },
+          { nom: 'Réactivés', v: acq.reactives, couleur: '#8fb7ea', libelle: entier(acq.reactives) },
+          { nom: 'Perdus', v: acq.perdus, couleur: '#f3b39a', libelle: entier(acq.perdus) },
+        ]} />
+        <div className="grille">
+          {liste('À relancer', a.clients_perdus, (c) => `${court(c.ca_ht)} en ${annee - 1} · dernière facture ${date(c.date)}`)}
+          {liste('Nouveaux et réactivés', a.clients_gagnes, (c) => `${court(c.ca_ht)} · ${c.statut}`)}
+        </div>
+      </Carte>
+    </Page>
+  )
+}
+
 export default async function TableauDeBord({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams
   const s = await session()
@@ -222,12 +289,13 @@ export default async function TableauDeBord({ searchParams }: { searchParams: Pr
   const defaut = anneeEnCours()
   const du = lire(p, 'du') || defaut.debut
   const au = lire(p, 'au') || defaut.fin
+  if (collab) return <MonActivite p={p} du={du} au={au} />
   // Une seule requête analytique, attendue par les deux blocs qui en dépendent
   const analytique = api(`/api/bi/dashboard/analytique?${new URLSearchParams({ client_schema: s.client ?? '', date_from: du, date_to: au })}`)
   const ventes = api('/api/bi/rapport/ca', { client_schema: s.client, date_from: du, date_to: au, group_by: 'mois' })
   // Compléments (panier moyen, rythme, alertes, top commerciaux) ; ruptures de classe A : directeur seulement (stock)
   const plus = vue('tdb_plus', { date_from: du, date_to: au }).catch(() => null)
-  const ruptures = collab ? null : vue('ruptures_a', { date_from: du, date_to: au }).catch(() => null)
+  const ruptures = vue('ruptures_a', { date_from: du, date_to: au }).catch(() => null)
   const [d, t] = await Promise.all([api('/api/bi/dashboard', { client_schema: s.client, date_from: du, date_to: au }), plus])
   const k = d?.kpis ?? {}
   const pm = t?.panier
@@ -292,7 +360,7 @@ export default async function TableauDeBord({ searchParams }: { searchParams: Pr
           <ProgressionCA ventes={ventes} objectif={du.slice(0, 4) === au.slice(0, 4) ? OBJECTIF_CA : null} p={p} du={du} au={au} client={s.client} />
         </Suspense>
         <Suspense fallback={<Carte titre="Classements">{ATTENTE}</Carte>}>
-          <Classements analytique={analytique} plus={plus} p={p} collab={collab} />
+          <Classements analytique={analytique} plus={plus} p={p} />
         </Suspense>
       </div>
     </Page>

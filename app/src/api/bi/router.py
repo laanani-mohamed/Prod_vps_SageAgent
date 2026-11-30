@@ -35,7 +35,7 @@ from api.bi.service import (
     get_rapport_consommation, get_balance_agee, get_last_update,
     get_stats_tiers, get_rapport, get_vue, get_bon_commande,
 )
-from api.bi.vues import reservee_directeur
+from api.bi.vues import VUES_CATALOGUE, reservee_directeur, sans_couts
 
 logger = logging.getLogger("api.bi.router")
 router = APIRouter(prefix="/api/bi", tags=["BI — Dashboard & Rapports"])
@@ -383,9 +383,10 @@ def vue(
     current_user: TokenData = Depends(DIRECTEUR_OU_COLLABORATEUR)
 ):
     endpoint = f"/api/bi/vues/{nom}"
-    if "collaborateur" in current_user.roles and reservee_directeur(nom, req.filtres):
+    collab = "collaborateur" in current_user.roles
+    if collab and reservee_directeur(nom, req.filtres):
         _refuser(request, current_user, req.client_schema, endpoint, "Section réservée au directeur")
-    return secured_handle(
+    r = secured_handle(
         get_vue,
         endpoint=endpoint,
         request=request,
@@ -394,6 +395,7 @@ def vue(
         req=req,
         nom=nom,
     )
+    return sans_couts(r) if collab and nom in VUES_CATALOGUE else r
 
 
 @router.post(

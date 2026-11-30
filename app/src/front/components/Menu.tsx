@@ -18,22 +18,25 @@ const ICONES = {
   reglements: <><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></>,
   commande: <><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01" /></>,
   depot: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></>,
+  clients: <><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7" /></>,
 }
 
-// `directeur` : page refusée au collaborateur (marquée 🚫).
-const PAGES = [
-  { nom: 'Tableau de bord', href: '/', base: '/', icone: ICONES.tableau },
-  { nom: 'Fichier de base', href: '/fichier-de-base/articles', base: '/fichier-de-base', icone: ICONES.base },
-  { nom: 'Ventes', href: '/ventes', base: '/ventes', icone: ICONES.ventes },
+// `directeur` : page refusée au collaborateur, absente de son menu ; `collaborateur` : page du seul collaborateur ;
+// `perso` : libellé vu par le collaborateur (ses propres pièces).
+type Entree = { nom: string; perso?: string; href: string; base: string; icone: ReactNode; directeur?: true; collaborateur?: true }
+const PAGES: Entree[] = [
+  { nom: 'Tableau de bord', perso: 'Mon activité', href: '/', base: '/', icone: ICONES.tableau },
+  { nom: 'Mes clients', href: '/clients', base: '/clients', icone: ICONES.clients, collaborateur: true },
+  { nom: 'Fichier de base', perso: 'Catalogue articles', href: '/fichier-de-base/articles', base: '/fichier-de-base', icone: ICONES.base },
+  { nom: 'Ventes', perso: 'Mes ventes', href: '/ventes', base: '/ventes', icone: ICONES.ventes },
   { nom: 'Achats', href: '/achats', base: '/achats', icone: ICONES.achats, directeur: true },
   { nom: 'Stock et mouvements', href: '/stock/plan', base: '/stock', icone: ICONES.stock, directeur: true },
-  { nom: 'Règlements', href: '/reglements/encaissements', base: '/reglements', icone: ICONES.reglements },
+  { nom: 'Règlements', perso: 'Mes encaissements', href: '/reglements/encaissements', base: '/reglements', icone: ICONES.reglements },
 ]
-const ACTIONS = [
+const ACTIONS: Entree[] = [
   { nom: 'Bon de commande', href: '/bon-de-commande', base: '/bon-de-commande', icone: ICONES.commande },
   { nom: 'Dépôt des fichiers', href: '/depot', base: '/depot', icone: ICONES.depot, directeur: true },
 ]
-const INTERDIT = '🚫'
 
 function Icone({ children }: { children: ReactNode }) {
   return (
@@ -53,34 +56,42 @@ function Sortir() {
   )
 }
 
-export default function Menu({ client, collaborateur, nom, miseAJour }: { client: string | null; collaborateur: boolean; nom: string | null; miseAJour: string }) {
+/** `marque` : logo et nom du client, à la place d'ITBORD (collaborateur d'un espace client). */
+export default function Menu({ client, collaborateur, nom, miseAJour, marque }: {
+  client: string | null; collaborateur: boolean; nom: string | null; miseAJour: string; marque: { nom: string; logo: string | null } | null
+}) {
   const chemin = usePathname()
   const actif = (base: string) => (base === '/' ? chemin === '/' : chemin.startsWith(base))
-  const refus = <span className="interdit" aria-label="Accès refusé">{INTERDIT}</span>
+  const visible = (p: Entree) => (collaborateur ? !p.directeur : !p.collaborateur)
 
-  const entree = (p: (typeof PAGES)[number] | (typeof ACTIONS)[number]) => (
+  const entree = (p: Entree) => (
     <Link prefetch={false} key={p.href} href={p.href} className="entree" aria-current={actif(p.base) ? 'page' : undefined}>
       <Icone>{p.icone}</Icone>
-      <span className="coupe">{p.nom}</span>
-      {collaborateur && 'directeur' in p && refus}
+      <span className="coupe">{(collaborateur && p.perso) || p.nom}</span>
       <Attente />
     </Link>
   )
 
   return (
     <nav className="menu" aria-label="Navigation">
-      <div className="marque">
-        <span className="logo">IT</span>BORD
-      </div>
-      {PAGES.map(entree)}
+      {marque ? (
+        <div className="marque">
+          {marque.logo ? <span className="tuile-menu"><img src={marque.logo} alt="" /></span> : <span className="logo">{marque.nom.slice(0, 2)}</span>}
+          <span>{marque.nom}<small className="doux">Espace commercial</small></span>
+        </div>
+      ) : (
+        <div className="marque">
+          <span className="logo">IT</span>BORD
+        </div>
+      )}
+      {PAGES.filter(visible).map(entree)}
 
       <p className="section-menu" id="menu-rapports">Rapports</p>
       <div className="rapports" role="group" aria-labelledby="menu-rapports">
-        {RAPPORTS.map((r) => (
+        {RAPPORTS.filter((r) => !(collaborateur && 'stock' in r)).map((r) => (
           <Link prefetch={false} key={r.n} href={`/rapports/${r.n}`} className="entree" aria-current={chemin === `/rapports/${r.n}` ? 'page' : undefined}>
             <span className="numero">{r.n}</span>
             <span className="coupe">{r.menu}</span>
-            {collaborateur && 'stock' in r && refus}
             <Attente />
           </Link>
         ))}
@@ -88,19 +99,28 @@ export default function Menu({ client, collaborateur, nom, miseAJour }: { client
 
       <p className="section-menu" id="menu-actions">Actions</p>
       <div className="rapports" role="group" aria-labelledby="menu-actions">
-        {ACTIONS.map(entree)}
+        {ACTIONS.filter(visible).map(entree)}
       </div>
 
       <div className="espace" />
       <p className="maj">Dernière mise à jour : <span>{miseAJour}</span></p>
-      <div className="utilisateur">
-        <span className="avatar">{(client ?? '?').slice(0, 2).toUpperCase()}</span>
-        <span className="coupe">
-          <strong>{(client ?? '').toUpperCase()}</strong>
-          <span className="doux">{collaborateur ? 'Collaborateur' : 'Directeur'}</span>
-          {nom && <span className="doux coupe" title={nom}>{nom}</span>}
-        </span>
-      </div>
+      {collaborateur ? (
+        <div className="utilisateur">
+          <span className="avatar">{(nom ?? '?').split(' ').map((m) => m[0]).slice(0, 2).join('')}</span>
+          <span className="coupe">
+            <strong className="coupe" title={nom ?? undefined}>{nom ?? 'Collaborateur'}</strong>
+            <span className="doux">Commercial · {(client ?? '').toUpperCase()}</span>
+          </span>
+        </div>
+      ) : (
+        <div className="utilisateur">
+          <span className="avatar">{(client ?? '?').slice(0, 2).toUpperCase()}</span>
+          <span className="coupe">
+            <strong>{(client ?? '').toUpperCase()}</strong>
+            <span className="doux">Directeur</span>
+          </span>
+        </div>
+      )}
       <form action={deconnexion}>
         <Sortir />
       </form>

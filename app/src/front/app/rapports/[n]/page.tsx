@@ -132,19 +132,25 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
   const parCommercial = !collab && ['chiffre_affaire', 'comparaison_ca', 'balance', 'balance_agee'].includes(r.nom)
   const [d, repCommercial, repRegion, collaborateurs, clients] = await Promise.all([
     r.nom === 'visite_client' && !filtres.client ? null : appel(filtres),
-    r.nom === 'chiffre_affaire' ? appel({ ...filtres, group_by: 'commercial' }) : null,
+    r.nom === 'chiffre_affaire' && !collab ? appel({ ...filtres, group_by: 'commercial' }) : null,
     r.nom === 'chiffre_affaire' ? appel({ ...filtres, group_by: 'region' }) : null,
     parCommercial ? api('/api/referentiel/collaborateurs', { client_schema: s.client }) : null,
     r.nom === 'visite_client' ? api('/api/referentiel/comptes-tiers', { client_schema: s.client, ct_type: [0] }) : null,
   ])
   const f = d?.filtres ?? {}
+  // Collaborateur : ses propres clients — ni colonne « Commercial », ni regroupement par collaborateur
+  const groupes = collab ? GROUPES.filter(([c]) => c !== 'commercial') : GROUPES
+  if (collab) for (const sec of d?.sections ?? []) {
+    const i = sec.colonnes.indexOf('Commercial')
+    if (i >= 0) { sec.colonnes.splice(i, 1); sec.lignes.forEach((l) => l.splice(i, 1)) }
+  }
 
   const champCommercial = parCommercial && (
     <Champ label="Commercial" name="commercial" defaut={lire(p, 'commercial')} options={optionsCommerciaux(collaborateurs)} />
   )
   const champsFiltres: Record<string, React.ReactNode> = {
     chiffre_affaire: <>
-      <Champ label="Grouper par" name="group_by" defaut={f.group_by} options={GROUPES} />
+      <Champ label="Grouper par" name="group_by" defaut={f.group_by} options={groupes} />
       <Champ label="Date début" name="date_from" type="date" defaut={f.date_from} />
       <Champ label="Date fin" name="date_to" type="date" defaut={f.date_to} />
       {champCommercial}
@@ -154,7 +160,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
       <Champ label="Fin P1" name="date_to_1" type="date" defaut={f.date_to_1} />
       <Champ label="Début P2 (comparée)" name="date_from_2" type="date" defaut={f.date_from_2} />
       <Champ label="Fin P2" name="date_to_2" type="date" defaut={f.date_to_2} />
-      <Champ label="Grouper par" name="group_by" defaut={f.group_by} options={GROUPES} />
+      <Champ label="Grouper par" name="group_by" defaut={f.group_by} options={groupes} />
       {champCommercial}
     </>,
     balance: champCommercial, balance_agee: champCommercial,
@@ -191,7 +197,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
         nom: String(val(x!.sections[0], l, col) ?? '—'), v: val(x!.sections[0], l, 'CA HT'), libelle: pct(val(x!.sections[0], l, '% du CA')),
       }))
       blocs = <div className="grille">
-        <Carte titre="Répartition par collaborateur"><Barres items={barres(repCommercial, 'Collaborateur')} /></Carte>
+        {!collab && <Carte titre="Répartition par collaborateur"><Barres items={barres(repCommercial, 'Collaborateur')} /></Carte>}
         <Carte titre="Répartition par région" note="code région Sage"><Barres items={barres(repRegion, 'Région')} /></Carte>
         <Carte large titre="Chiffre d'affaire en détail">{tableau(0, 'page', `${entier(d.totaux.nombre)} ${NOMBRE_DE[f.group_by]}`)}</Carte>
       </div>

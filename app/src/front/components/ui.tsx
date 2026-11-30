@@ -163,13 +163,14 @@ export function Pile({ segments }: { segments: { nom: string; v: number; couleur
   )
 }
 
-/** Onglets (liens) ; `pleineLargeur` : une seule ligne sur toute la largeur, nombre sous le nom (types de documents). */
+/** Onglets (liens) ; `pleineLargeur` : une seule ligne sur toute la largeur, nombre sous le nom (types de documents) ;
+ *  `interdit` : onglet refusé au profil connecté, non affiché. */
 export function Onglets({ items, pleineLargeur }: { items: { nom: string; href: string; actif: boolean; interdit?: boolean; nombre?: number }[]; pleineLargeur?: boolean }) {
   return (
     <nav className={pleineLargeur ? 'onglets pleine-largeur' : 'onglets'} aria-label="Sections">
-      {items.map((o) => (
+      {items.filter((o) => !o.interdit).map((o) => (
         <Link prefetch={false} key={o.href} href={o.href} aria-current={o.actif ? 'page' : undefined} scroll={false}>
-          {o.interdit && '🚫 '}{o.nom}<Attente />
+          {o.nom}<Attente />
           {o.nombre != null && <span className="pastille">{entier(o.nombre)}</span>}
         </Link>
       ))}

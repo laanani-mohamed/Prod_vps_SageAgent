@@ -23,7 +23,9 @@ export default async function PageReglements({ params, searchParams }: { params:
       nom: x.onglet, href: `/reglements/${cle}`, actif: cle === sens, interdit: collab && x.domaine === 1,
     }))} />
   )
-  const entete = <Entete titre="Règlements & Flux Financiers" sousTitre="Encaissements clients et décaissements fournisseurs (Sage F_REGLECH)" />
+  const entete = collab
+    ? <Entete titre="Mes encaissements" sousTitre="Règlements reçus sur mes factures et reste à encaisser (Sage F_REGLECH)" />
+    : <Entete titre="Règlements & Flux Financiers" sousTitre="Encaissements clients et décaissements fournisseurs (Sage F_REGLECH)" />
   if (collab && cfg.domaine === 1) return <Page accent="#00b4d8">{entete}{onglets}<Interdit /></Page>
 
   // Période par défaut : de la plus ancienne à la plus récente facture (bornes renvoyées par la vue recouvrement, affichées dans les filtres)

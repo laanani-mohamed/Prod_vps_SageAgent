@@ -30,7 +30,16 @@ export const ESPACES: Record<string, { schema: string; nom: string; vitrine?: Vi
       texte: 'Ventes, achats, stock par dépôt et règlements : les données de votre Sage, réunies dans un seul tableau de bord.',
     },
   },
-  mms: { schema: 'mms', nom: 'MMS' },
+  mms: {   // Maroc Medical Services
+    schema: 'mms', nom: 'MMS', vitrine: {
+      photo: '/espaces/mms.webp', cadrage: '40% center', panneau: '#0a2e3a', fond: '#f3f9fb', doux: '#c9e3ea',
+      principale: '#0e7c96', secondaire: '#1dbad6', accent: '#b32536', surAccent: '#fff', logoHauteur: 52,
+      // photo sur fond blanc : voile léger en haut et au milieu (instruments nets), sombre seulement derrière l'accroche en bas
+      voile: 'linear-gradient(180deg, rgb(8 38 50 / 30%) 0%, rgb(8 38 50 / 5%) 20%, rgb(8 38 50 / 5%) 42%, rgb(8 38 50 / 82%) 64%, rgb(8 38 50 / 94%) 100%)',
+      texte: 'Ventes, achats, stock et règlements : les données de votre Sage, réunies dans un seul tableau de bord.',
+      accrocheEnBas: true,
+    },
+  },
   muliparts: {
     schema: 'muliparts', nom: 'MULIPARTS', vitrine: {
       photo: '/espaces/muliparts.webp', cadrage: '40% center', panneau: '#171a40', fond: '#f5f5fc', doux: '#c5c8ef',
@@ -49,6 +58,12 @@ export const ESPACES: Record<string, { schema: string; nom: string; vitrine?: Vi
     },
   },
   client01: { schema: 'client_01', nom: 'CLIENT 01' },
+}
+
+/** Espace (sous-domaine et réglages) d'un schéma client : habillage des pages d'un collaborateur. */
+export function espaceDuSchema(schema: string | null) {
+  const e = Object.entries(ESPACES).find(([, v]) => v.schema === schema)
+  return e && { sd: e[0], ...e[1] }
 }
 
 /** Sous-domaine de l'adresse demandée (« cross »), ou null pour l'adresse générique (itbord.ma, www, accès local). */

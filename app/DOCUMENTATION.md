@@ -1124,8 +1124,8 @@ vers `/etc/systemd/system/`, `daemon-reload`, `restart`) ; il est alors sur `htt
         ne change, le jeton porte tous les schémas du compte.
       - `proxy.ts` renvoie aussi vers `/login` (cookies effacés) un jeton dont le client n'est pas celui du
         sous-domaine. Les cookies n'ayant pas d'attribut `domain`, ce cas ne vient que d'un cookie recopié.
-      - **Vitrine** (déployée le 27/11/2026 pour `cross` et `rousseau`, le 30/11/2026 pour `muliparts`, avec les logos
-        et couleurs des clients ; MULITEQ en attente : on ne sait pas encore s'il correspond à `mms`) : un espace qui a une entrée `vitrine`
+      - **Vitrine** (déployée le 27/11/2026 pour `cross` et `rousseau`, le 30/11/2026 pour `muliparts` et `mms`
+        (Maroc Medical Services), avec les logos et couleurs des clients ; MULITEQ, client distinct, en attente) : un espace qui a une entrée `vitrine`
         dans `lib/espaces.ts` affiche la page de connexion des maquettes (`maquettes/connexion/`, canevas
         « Maquettes Tableau de Bord ») : panneau photo à gauche (`public/espaces/<sous-domaine>.webp`, voile,
         logo du client `public/logos/<sous-domaine>.png` sur une tuile blanche, trait et puces de la couleur
@@ -1136,6 +1136,20 @@ vers `/etc/systemd/system/`, `daemon-reload`, `restart`) ; il est alors sur `htt
       - **itbord.ma reste la connexion générique** (tout compte, page ITBORD). `/tech` (Dashboard Ops) ne
         répond que sur itbord.ma : 404 sur un sous-domaine (`nginx/itbord_ma.conf`).
 - [ ] **Compte Cloudflare** : double authentification, et accès d'une adresse de l'entreprise (10.2).
+- [x] **Profil collaborateur** (30/11/2026) : apparence propre au collaborateur (maquettes « Profil collaborateur » du canevas).
+      - Menu : seulement ce qui lui est permis (plus de 🚫 : entrées, onglets et rapports de stock masqués), libellés
+        « Mon activité », « Mes clients », « Catalogue articles », « Mes ventes », « Mes encaissements » ; logo et couleur
+        principale de son client (`espaceDuSchema` de `lib/espaces.ts`, `lib/logo.ts`) ; carte utilisateur « Commercial ».
+      - « Mon activité » (`app/page.tsx`, `MonActivite`) : vues existantes `tdb_plus`, `analyse_ventes`, `recouvrement`
+        (périmètre co_no imposé par l'API), sans l'objectif de l'entreprise. Chiffres recoupés en SQL direct (CROSS,
+        co_no 9, 19 contrôles). Méthodes : CA HT net = Σ HT des factures 6/7 avoirs déduits ; factures = pièces de HT > 0
+        (la page Ventes compte aussi les avoirs) ; panier = CA net ÷ factures ; impayés +90 j = tout l'historique, reste
+        TTC > 1 MAD, à la date du jour (comme la balance âgée) ; marge = CA lignes − qté livrée × (PRU, sinon CMUP,
+        sinon prix d'achat), surestimée du CA des lignes sans coût (affiché).
+      - « Mes clients » (`app/clients/page.tsx`, collaborateur seul) : rapport CA par client + statuts d'`analyse_ventes` +
+        impayés +90 j de la balance âgée (même seuil 1 MAD que l'alerte : 61 clients, 552 925 MAD).
+      - Ventes, rapports : sans colonne ni regroupement « Commercial ». Catalogue : prix d'achat, coût et marge par article
+        retirés par l'API (`sans_couts`, `api/bi/vues.py`) pour les vues `articles`, `article`, `familles`.
 - [x] **API fermée au public** (fait le 20/11/2026) : `SageAgent_api` lancé avec `--host 127.0.0.1` ;
       `http://<IP>:8000` ne répond plus (il était sondé chaque jour par des robots). Appelants, tous en
       local : le front (`API_URL`) et Hermes (`API_BASE_URL` dans `~/.hermes/plugins/zoo_api/__init__.py`,
