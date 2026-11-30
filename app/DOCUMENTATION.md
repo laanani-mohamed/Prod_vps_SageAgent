@@ -1124,11 +1124,13 @@ vers `/etc/systemd/system/`, `daemon-reload`, `restart`) ; il est alors sur `htt
         ne change, le jeton porte tous les schémas du compte.
       - `proxy.ts` renvoie aussi vers `/login` (cookies effacés) un jeton dont le client n'est pas celui du
         sous-domaine. Les cookies n'ayant pas d'attribut `domain`, ce cas ne vient que d'un cookie recopié.
-      - **Vitrine** (déployée le 27/11/2026 pour `cross` et `rousseau`) : un espace qui a une entrée `vitrine`
+      - **Vitrine** (déployée le 27/11/2026 pour `cross` et `rousseau`, le 30/11/2026 pour `muliparts`, avec les logos
+        et couleurs des clients ; MULITEQ en attente : on ne sait pas encore s'il correspond à `mms`) : un espace qui a une entrée `vitrine`
         dans `lib/espaces.ts` affiche la page de connexion des maquettes (`maquettes/connexion/`, canevas
         « Maquettes Tableau de Bord ») : panneau photo à gauche (`public/espaces/<sous-domaine>.webp`, voile,
-        nom du client, accroche « Votre activité, lisible en un coup d'œil. », pied « IT Propulsé par ITBORD »),
-        formulaire à droite aux couleurs du client (accent : bouton, trait sous le nom, carré IT), mention
+        logo du client `public/logos/<sous-domaine>.png` sur une tuile blanche, trait et puces de la couleur
+        secondaire du logo, accroche « Votre activité, lisible en un coup d'œil. », pied « IT Propulsé par ITBORD »),
+        formulaire à droite (accent : bouton et carré IT ; couleur principale : cadenas et focus des champs), mention
         « Connexion chiffrée. ». Styles : `.espace-client` dans `app/globals.css`. Les autres espaces gardent la
         page ITBORD titrée « Espace <NOM> ».
       - **itbord.ma reste la connexion générique** (tout compte, page ITBORD). `/tech` (Dashboard Ops) ne

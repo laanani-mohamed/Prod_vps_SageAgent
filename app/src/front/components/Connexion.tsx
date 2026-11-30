@@ -61,16 +61,22 @@ export default function Connexion({ espace }: { espace: EspaceConnexion | null }
 
   if (espace?.vitrine) {
     const v = espace.vitrine
-    const couleurs = { '--accent': v.accent, '--sur-accent': v.surAccent, '--panneau': v.panneau, '--doux-panneau': v.doux } as CSSProperties
+    const couleurs = {
+      '--accent': v.accent, '--sur-accent': v.surAccent, '--panneau': v.panneau, '--doux-panneau': v.doux,
+      '--principale': v.principale, '--secondaire': v.secondaire, '--fond-formulaire': v.fond,
+    } as CSSProperties
     return (
       <div className="espace-client" style={couleurs}>
         <section className={v.accrocheEnBas ? 'panneau en-bas' : 'panneau'} aria-label={`Espace ${espace.nom}`}
           style={{ backgroundImage: `${v.voile}, url(${v.photo})`, backgroundPosition: `center, ${v.cadrage}` }}>
           <div className="entete-client">
-            {espace.logo ? <img className="logo-client" src={espace.logo} alt={espace.nom} /> : <div className="marque-client">{espace.nom}</div>}
+            {espace.logo
+              ? <div className="tuile-logo"><img src={espace.logo} alt={espace.nom} style={{ height: v.logoHauteur }} /></div>
+              : <div className="marque-client">{espace.nom}</div>}
             <span className="pastille-espace">Espace client</span>
           </div>
           <div className="accroche">
+            <span className="trait" aria-hidden="true" />
             <h2>Votre activité, lisible en un coup d&apos;œil.</h2>
             <p>{v.texte}</p>
             <ul className="metier">
