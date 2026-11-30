@@ -7,7 +7,10 @@ from services.onboarding import (
     create_client_schema,
     collaborateur_existe,
     create_db_user,
+    enregistrer_compte_csv,
     is_sftp_provisioned,
+    lister_comptes,
+    mots_de_passe_connus,
     mot_de_passe_invalide,
     next_available_port,
     provision_sftp,
@@ -35,6 +38,28 @@ else:
         for entry in registry
     ]
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+# ── Section A bis — Comptes de connexion (auth.users) ────────────────────────
+st.subheader("Comptes de connexion")
+st.caption("Profils qui se connectent à la plateforme, sur l'adresse de leur client. La base ne garde que l'empreinte "
+           "des mots de passe : seuls ceux connus ailleurs (auth.json, fichier des comptes) et encore valides s'affichent.")
+comptes = pd.DataFrame(lister_comptes())
+if comptes.empty:
+    st.info("Aucun compte dans auth.users.")
+else:
+    filtre = st.selectbox("Client", ["Tous"] + sorted(comptes["Client"].unique()), key="comptes_client")
+    vue = comptes if filtre == "Tous" else comptes[comptes["Client"] == filtre]
+    voir = st.toggle("Afficher les mots de passe", key="comptes_mdp",
+                     help="Seulement ceux encore valides, connus par le registre auth.json ou le fichier des comptes.")
+    if voir:
+        vue = vue.assign(**{"Mot de passe": vue["Identifiant"].map(mots_de_passe_connus()).fillna("inconnu")})
+    mdp = ["Mot de passe"] if voir else []
+    directeurs = vue[vue["Profil"] != "collaborateur"]   # directeurs (et comptes internes sans co_no)
+    collaborateurs = vue[vue["Profil"] == "collaborateur"]
+    st.markdown(f"**Directeurs** · {len(directeurs)}")
+    st.dataframe(directeurs[["Client", "Adresse", "Identifiant", *mdp, "Actif"]], width="stretch", hide_index=True)
+    st.markdown(f"**Collaborateurs** · {len(collaborateurs)}")
+    st.dataframe(collaborateurs[["Client", "N° Sage", "Collaborateur Sage", "Identifiant", *mdp, "Actif"]], width="stretch", hide_index=True)
 
 st.divider()
 
@@ -110,6 +135,7 @@ if submitted:
     # 3. Registre auth.json
     if sftp_ok and db_ok:
         append_client_to_registry(key, login, schema, roles_list[0], int(port), password)
+        enregistrer_compte_csv(login, password)   # ligne du compte dans le fichier des accès (~/comptes_itbord.csv)
         st.success(f"Client '{key}' ajouté à data_Client/reference/auth.json.")
         st.info(
             f"Pour activer son sous-domaine, suivre les étapes 2 à 4 de "
@@ -169,4 +195,6 @@ if nom_client:
         else:
             profil_ok, profil_message = create_db_user(
                 profil_login.strip(), profil_password, [profil_schema], [profil_role], co_no)
+            if profil_ok:
+                enregistrer_compte_csv(profil_login.strip(), profil_password)   # fichier des accès tenu à jour
             (st.success if profil_ok else st.error)(profil_message)

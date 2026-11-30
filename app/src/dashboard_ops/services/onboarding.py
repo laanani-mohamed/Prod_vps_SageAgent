@@ -3,14 +3,17 @@ onboarding.py — Lecture/écriture du registre clients (auth.json) et provision
 Logique métier pure (pas de Streamlit) : la page appelante gère l'affichage.
 """
 
+import csv
 import json
 import os
 import re
 import subprocess
 import sys
+from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
 
 import psycopg2
+from passlib.context import CryptContext
 from psycopg2 import sql
 
 _SERVICES_DIR = os.path.dirname(os.path.abspath(__file__))            # .../src/dashboard_ops/services
@@ -30,6 +33,8 @@ SFTP_ONBOARD_SCRIPT = os.path.join(_APP_ROOT, "utils", "client_sftp", "sftp_onbo
 SFTP_UPLOAD_ROOT = "/var/sftp/upload"
 CREATE_SCHEMA_SQL = os.path.join(_APP_ROOT, "utils", "migrations", "create_client_schema.sql")
 SCHEMA_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,62}$")   # nom PostgreSQL sans guillemets, en minuscules
+ESPACES_TS = os.path.join(_SRC_DIR, "front", "lib", "espaces.ts")   # sous-domaines des clients (source : le front)
+COMPTES_CSV = os.path.expanduser("~/comptes_itbord.csv")   # liste remise des comptes collaborateurs (hors git, droits 600)
 
 
 def read_clients_registry() -> List[Dict]:
@@ -82,6 +87,97 @@ def create_db_user(username: str, password: str, allowed_schemas: List[str], rol
         return False, f"L'utilisateur '{username}' existe déjà dans auth.users."
     except Exception as e:
         return False, f"Erreur lors de l'insertion dans auth.users : {e}"
+
+
+def sous_domaines() -> Dict[str, str]:
+    """Schéma → sous-domaine, lus dans ESPACES de front/lib/espaces.ts (ex. {"client_01": "client01"})."""
+    with open(ESPACES_TS, "r", encoding="utf-8") as f:
+        return {schema: sd for sd, schema in re.findall(r"(\w+): \{[^}]*?schema: '(\w+)'", f.read())}
+
+
+def lister_comptes() -> List[Dict]:
+    """Comptes de connexion (auth.users), avec l'adresse de leur espace et, pour un collaborateur, son nom
+    Sage (<schéma>.f_collaborateur). Les mots de passe ne sont stockés que hachés : ils ne sont pas lisibles."""
+    conn = psycopg2.connect(**DB_CONFIG)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT username, roles, allowed_schemas, co_no, is_active FROM auth.users "
+                        "ORDER BY allowed_schemas[1], roles[1] DESC, username")
+            comptes = cur.fetchall()
+            noms = {}
+            for schema in {s[0] for _, _, s, co, _ in comptes if co and s}:
+                try:
+                    cur.execute(sql.SQL("SELECT co_no, CONCAT(co_prenom, ' ', co_nom) FROM {}.f_collaborateur")
+                                .format(sql.Identifier(schema)))
+                    noms.update({(schema, c): " ".join(n.split()) for c, n in cur.fetchall()})
+                except psycopg2.Error:
+                    conn.rollback()   # schéma sans table f_collaborateur : nom laissé vide
+    finally:
+        conn.close()
+    sd = sous_domaines()
+    return [{
+        "Client": (s[0] if s else "").upper(),
+        "Adresse": f"https://{sd[s[0]]}.itbord.ma" if s and s[0] in sd else "https://itbord.ma",   # sans espace : connexion générique
+        "Identifiant": u,
+        "Profil": ", ".join(r or []),
+        "N° Sage": str(co) if co else "",
+        "Collaborateur Sage": noms.get((s[0], co), "") if co and s else "",
+        "Schémas": ", ".join(s or []),
+        "Actif": "✅" if actif else "❌",
+    } for u, r, s, co, actif in comptes]
+
+
+CSV_COLONNES = ["client", "adresse", "profil", "co_no", "collaborateur", "identifiant", "mot_de_passe"]
+
+
+def _lire_csv() -> Dict[str, Dict]:
+    """Lignes de COMPTES_CSV indexées par identifiant (vide si le fichier n'existe pas)."""
+    if not os.path.isfile(COMPTES_CSV):
+        return {}
+    with open(COMPTES_CSV, encoding="utf-8-sig") as f:
+        return {l["identifiant"]: l for l in csv.DictReader(f, delimiter=";")}
+
+
+def enregistrer_compte_csv(identifiant: str, mot_de_passe: str) -> None:
+    """Ajoute ou met à jour la ligne de `identifiant` dans COMPTES_CSV avec son mot de passe en clair et ses infos
+    (client, adresse, profil, n° Sage, nom Sage) relues depuis auth.users. Fichier hors git, droits 600.
+    Appelé après chaque création de client ou de profil, et par la mise à jour d'un mot de passe."""
+    compte = next((c for c in lister_comptes() if c["Identifiant"] == identifiant), None)
+    if compte is None:
+        return
+    rows = _lire_csv()
+    rows[identifiant] = {
+        "client": compte["Client"], "adresse": compte["Adresse"], "profil": compte["Profil"],
+        "co_no": compte["N° Sage"], "collaborateur": compte["Collaborateur Sage"],
+        "identifiant": identifiant, "mot_de_passe": mot_de_passe,
+    }
+    os.umask(0o077)
+    with open(COMPTES_CSV, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=CSV_COLONNES, delimiter=";", extrasaction="ignore")
+        w.writeheader()
+        w.writerows(sorted(rows.values(), key=lambda r: (r["client"], r["profil"] != "directeur", r["identifiant"])))
+    os.chmod(COMPTES_CSV, 0o600)
+
+
+@lru_cache(maxsize=512)
+def _valide(mot_de_passe: str, empreinte: str) -> bool:
+    return CryptContext(schemes=["bcrypt"]).verify(mot_de_passe, empreinte)
+
+
+def mots_de_passe_connus() -> Dict[str, str]:
+    """Identifiant → mot de passe en clair, quand il est connu ET encore valide : fichier COMPTES_CSV (source
+    principale, tenue à jour à chaque création ou changement) et registre auth.json (mots de passe historiques des
+    directeurs), vérifiés contre l'empreinte bcrypt de auth.users. Un mot de passe changé depuis n'est pas renvoyé."""
+    candidats = {v.get("login"): v.get("pswd") for v in (json.load(open(AUTH_JSON_PATH, encoding="utf-8")) if os.path.isfile(AUTH_JSON_PATH) else {}).values()}
+    candidats.update({u: l["mot_de_passe"] for u, l in _lire_csv().items()})
+    conn = psycopg2.connect(**DB_CONFIG)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT username, hashed_password FROM auth.users")
+            empreintes = dict(cur.fetchall())
+    finally:
+        conn.close()
+    return {u: m for u, m in candidats.items() if u in empreintes and m and _valide(m, empreintes[u])}
 
 
 def mot_de_passe_invalide(password: str) -> Optional[str]:
