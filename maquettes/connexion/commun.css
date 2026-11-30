@@ -1,0 +1,106 @@
+/* Maquettes de la page de connexion par espace client (cross.itbord.ma, rousseau.itbord.ma).
+   Même structure pour tous les clients : seules les variables du thème (body[data-espace]) changent,
+   ce qui permettra de les porter dans le front sous forme de thème par espace (lib/espaces.ts). */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root { --police: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+body[data-espace='cross'] {
+  --panneau: #17191e; --panneau-texte: #f4f4f5; --panneau-doux: #a1a1aa; --trait: rgb(255 255 255 / 9%);
+  --accent: #c8102e; --accent-fonce: #a30d25; --sur-accent: #fff; --fond: #f5f5f4;
+}
+body[data-espace='rousseau'] {
+  --panneau: #0f2a3d; --panneau-texte: #f1f5f9; --panneau-doux: #9fb3c3; --trait: rgb(255 255 255 / 10%);
+  --accent: #e8a317; --accent-fonce: #c98a0c; --sur-accent: #1a1205; --fond: #f4f6f8;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--police); color: #18181b; background: var(--fond); -webkit-font-smoothing: antialiased; }
+
+.page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(420px, 1fr); }
+
+/* ---------- Panneau du client ---------- */
+.panneau {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+  gap: 48px; padding: 48px 56px; background: var(--panneau); color: var(--panneau-texte);
+}
+.panneau .dessin { position: absolute; right: -26%; bottom: -27%; width: 78%; max-width: 760px; color: var(--panneau-texte); opacity: .13; pointer-events: none; }
+.panneau > * { position: relative; }
+/* CROSS : photo d'atelier (cross-fond.webp) sous un voile sombre, plus dense derrière le titre et le pied */
+body[data-espace='cross'] .panneau {
+  background: linear-gradient(180deg, rgb(15 17 21 / 62%) 0%, rgb(15 17 21 / 40%) 26%, rgb(15 17 21 / 80%) 48%, rgb(15 17 21 / 90%) 100%),
+              #17191e url('cross-fond.webp') 42% center / cover no-repeat;
+}
+body[data-espace='cross'] .panneau .dessin { display: none; }
+/* ROUSSEAU : photo de roulements (rousseau-fond.webp) ; l'accroche descend sur le sol sombre, les pièces restent visibles */
+body[data-espace='rousseau'] .panneau {
+  justify-content: flex-end; gap: 28px;
+  background: linear-gradient(180deg, rgb(9 13 18 / 60%) 0%, rgb(9 13 18 / 10%) 20%, rgb(9 13 18 / 8%) 42%, rgb(9 13 18 / 86%) 64%, rgb(9 13 18 / 95%) 100%),
+              #0f2a3d url('rousseau-fond.webp') 78% center / cover no-repeat;
+}
+body[data-espace='rousseau'] .entete-client { margin-bottom: auto; }
+body[data-espace='rousseau'] .accroche h2 { font-size: clamp(28px, 2.7vw, 38px); }
+body[data-espace='rousseau'] .etiquette { background: rgb(9 13 18 / 45%); border-color: rgb(255 255 255 / 22%); color: #d5dee6; }
+body[data-espace='rousseau'] .panneau .dessin { display: none; }
+.entete-client { display: flex; align-items: center; gap: 14px; }
+.marque-client { font-size: 30px; font-weight: 800; letter-spacing: 0.06em; line-height: 1; }
+.marque-client::after { content: ''; display: block; width: 36px; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--accent); }
+.etiquette { margin-left: auto; padding: 6px 12px; border: 1px solid var(--trait); border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--panneau-doux); }
+
+.accroche { max-width: 520px; }
+.accroche h2 { margin: 0; font-size: clamp(30px, 3.2vw, 44px); font-weight: 800; line-height: 1.08; letter-spacing: -0.03em; }
+.accroche p { margin: 18px 0 0; font-size: 16px; line-height: 1.6; color: var(--panneau-doux); }
+.metier { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+.metier li { padding: 7px 12px; border-radius: 8px; background: var(--trait); font-size: 13px; font-weight: 600; color: var(--panneau-texte); }
+
+.bas-panneau { display: flex; align-items: center; gap: 28px; font-size: 13px; color: var(--panneau-doux); }
+.adresse { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.itbord { display: inline-flex; align-items: center; gap: 8px; }
+.itbord b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: var(--sur-accent); font-size: 10px; font-weight: 800; }  /* même couleur que le bouton « Se connecter » */
+
+/* ---------- Formulaire ---------- */
+.cote-formulaire { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 48px 32px; }
+.carte { width: 100%; max-width: 400px; }
+.carte h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+.carte .aide { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; color: #52525b; }
+.alerte { margin-top: 22px; padding: 12px 14px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 14px; }
+.alerte strong { display: block; }
+.alerte[hidden] { display: none; }
+form { margin-top: 26px; display: flex; flex-direction: column; }
+label { margin: 14px 0 6px; font-size: 14px; font-weight: 600; color: #3f3f46; }
+label:first-of-type { margin-top: 0; }
+.champ { position: relative; }
+.champ > svg { position: absolute; left: 14px; top: 15px; color: #71717a; }
+.champ input {
+  width: 100%; height: 48px; padding: 0 48px 0 42px; border: 1px solid #d4d4d8; border-radius: 10px;
+  background: #fff; color: #18181b; font: inherit; font-size: 15px; transition: border-color .15s, box-shadow .15s;
+}
+.champ input::placeholder { color: #a1a1aa; }
+.champ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.champ input[aria-invalid='true'] { border-color: #f87171; }
+.oeil { position: absolute; right: 5px; top: 5px; width: 38px; height: 38px; border: 0; border-radius: 8px; background: none; color: #71717a; display: grid; place-items: center; cursor: pointer; }
+.oeil:hover { background: #f4f4f5; }
+.principal {
+  margin-top: 24px; height: 48px; border: 0; border-radius: 10px; background: var(--accent); color: var(--sur-accent);
+  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .15s;
+}
+.principal:hover { background: var(--accent-fonce); }
+.principal:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 2px; }
+.garanties { margin: 26px 0 0; padding: 18px 0 0; border-top: 1px solid #e4e4e7; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: #52525b; }
+.garanties li { display: flex; gap: 10px; align-items: flex-start; }
+.garanties svg { flex-shrink: 0; margin-top: 1px; color: var(--accent-fonce); }
+body[data-espace='rousseau'] .garanties svg { color: #9a6a06; }
+
+/* ---------- Téléphone et tablette : panneau réduit à un bandeau au-dessus du formulaire ---------- */
+@media (max-width: 860px) {
+  .page { grid-template-columns: minmax(0, 1fr); }
+  .panneau { gap: 22px; padding: 28px 24px 30px; }
+  .panneau .dessin { width: 300px; right: -90px; bottom: -120px; }
+  .accroche h2 { font-size: 26px; }
+  .accroche p, .metier, .bas-panneau { display: none; }
+  .cote-formulaire { justify-content: flex-start; padding: 32px 20px 48px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .carte { animation: monte .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+  @keyframes monte { from { opacity: 0; transform: translateY(10px); } }
+}

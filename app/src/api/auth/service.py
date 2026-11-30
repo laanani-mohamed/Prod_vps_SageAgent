@@ -25,14 +25,16 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
-def create_access_token(user: UserInDB) -> str:
-    """Access token : courte durée, vérification purement stateless avec RS256 (et blocklist)."""
+def create_access_token(user: UserInDB, schemas: Optional[list[str]] = None) -> str:
+    """Access token : courte durée, vérification purement stateless avec RS256 (et blocklist).
+    `schemas` : sous-ensemble des schémas du compte (connexion depuis le sous-domaine d'un client) ;
+    par défaut, tous les schémas du compte."""
     expire = datetime.now(timezone.utc) + timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     jti = str(uuid.uuid4())
     payload = {
         "sub": user.username,
         "roles": user.roles,
-        "schemas": user.allowed_schemas,
+        "schemas": schemas or user.allowed_schemas,
         "co_no": user.co_no,
         "exp": expire,
         "iat": datetime.now(timezone.utc),
@@ -41,8 +43,9 @@ def create_access_token(user: UserInDB) -> str:
     }
     return jwt.encode(payload, PRIVATE_KEY, algorithm=auth_settings.ALGORITHM)
 
-def create_refresh_token(user: UserInDB) -> str:
-    """Refresh token : longue durée, JTI stocké dans Redis."""
+def create_refresh_token(user: UserInDB, espace: Optional[str] = None) -> str:
+    """Refresh token : longue durée, JTI stocké dans Redis. `espace` : schéma du sous-domaine de
+    connexion, repris au renouvellement pour que le nouvel access token reste limité à ce client."""
     expire = datetime.now(timezone.utc) + timedelta(days=auth_settings.REFRESH_TOKEN_EXPIRE_DAYS)
     jti = str(uuid.uuid4())
     payload = {
@@ -51,6 +54,8 @@ def create_refresh_token(user: UserInDB) -> str:
         "exp": expire,
         "type": "refresh",
     }
+    if espace:
+        payload["espace"] = espace
     token = jwt.encode(payload, PRIVATE_KEY, algorithm=auth_settings.ALGORITHM)
     redis_client.setex(
         f"refresh:{jti}",

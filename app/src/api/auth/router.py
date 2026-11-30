@@ -51,6 +51,15 @@ def profil_invalide(conn, user: UserInDB) -> Optional[str]:
             return f"co_no {user.co_no} absent de F_COLLABORATEUR"
     return None
 
+def schemas_espace(user: UserInDB, espace: Optional[str]) -> Optional[list[str]]:
+    """Schémas à mettre dans le jeton. Sans espace (itbord.ma, Hermes…) : tous ceux du compte.
+    Avec un espace (sous-domaine d'un client, envoyé dans `scope`) : ce seul schéma s'il appartient
+    au compte, sinon None (refus : un compte CROSS ne se connecte pas sur mms.itbord.ma)."""
+    if not espace:
+        return user.allowed_schemas
+    return next(([s] for s in user.allowed_schemas if s.lower() == espace.lower()), None)
+
+
 @router.post("/token", response_model=Token)
 @limiter.limit("5/minute")
 def login_for_access_token(
@@ -65,9 +74,12 @@ def login_for_access_token(
     hash_to_check = user.hashed_password if user else _DUMMY_HASH
     password_ok = verify_password(form_data.password, hash_to_check)
         
-    if not user or not password_ok:
-        log_audit_event("LOGIN", "/api/auth/token", ip_address, "FAILED", username=form_data.username, details="Identifiants incorrects")
-        raise HTTPException(
+    espace = form_data.scopes[0] if form_data.scopes else None   # schéma du sous-domaine de connexion
+    schemas = schemas_espace(user, espace) if user and password_ok else None
+    if schemas is None:
+        details = "Identifiants incorrects" if not user or not password_ok else f"Compte hors de l'espace {espace!r}"
+        log_audit_event("LOGIN", "/api/auth/token", ip_address, "FAILED", username=form_data.username, details=details)
+        raise HTTPException(  # même réponse qu'un mauvais mot de passe : ne révèle pas que le compte existe ailleurs
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Nom d'utilisateur ou mot de passe incorrect",
             headers={"WWW-Authenticate": "Bearer"},
@@ -82,10 +94,10 @@ def login_for_access_token(
         log_audit_event("LOGIN", "/api/auth/token", ip_address, "FAILED", username=form_data.username, details=motif)
         raise HTTPException(status_code=403, detail="Profil non autorisé. Contactez un administrateur.")
 
-    access_token = create_access_token(user)
-    refresh_token = create_refresh_token(user)
+    access_token = create_access_token(user, schemas)
+    refresh_token = create_refresh_token(user, espace)
         
-    log_audit_event("LOGIN", "/api/auth/token", ip_address, "SUCCESS", username=user.username)
+    log_audit_event("LOGIN", "/api/auth/token", ip_address, "SUCCESS", username=user.username, client_schema=espace)
         
     return {
         "access_token": access_token,
@@ -117,6 +129,7 @@ def refresh_access_token(
             
         username = payload.get("sub")
         jti = payload.get("jti")
+        espace = payload.get("espace")
         
         redis_key = f"refresh:{jti}"
         
@@ -153,9 +166,14 @@ def refresh_access_token(
         log_audit_event("REFRESH", "/api/auth/refresh", ip_address, "FAILED", username=username, details=motif)
         raise HTTPException(status_code=401, detail="Profil non autorisé. Veuillez vous reconnecter.")
 
-    # 4. Émettre de nouveaux tokens
-    access_token = create_access_token(user)
-    new_refresh_token = create_refresh_token(user)
+    schemas = schemas_espace(user, espace)
+    if schemas is None:
+        log_audit_event("REFRESH", "/api/auth/refresh", ip_address, "FAILED", username=username, details=f"Compte retiré de l'espace {espace!r}")
+        raise HTTPException(status_code=401, detail="Accès retiré pour cet espace. Veuillez vous reconnecter.")
+
+    # 4. Émettre de nouveaux tokens (limités au même espace que la connexion)
+    access_token = create_access_token(user, schemas)
+    new_refresh_token = create_refresh_token(user, espace)
     log_audit_event("REFRESH", "/api/auth/refresh", ip_address, "SUCCESS", username=user.username)
 
     return {

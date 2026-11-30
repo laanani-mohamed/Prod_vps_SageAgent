@@ -792,16 +792,20 @@ Constatés à la lecture du code. À traiter avant ou pendant la reprise du proj
    `utils/auth/create_user.py`.
 3. Dashboard dédié : copier `service/clients/<client>.env` (`PORT=…`) dans
    `/etc/sageagent/clients/`, puis `sudo systemctl enable --now sageagent-dashbi@<client>`.
-4. nginx : ajouter la ligne `<client>.sageagent.test <port>;` dans `sageagent_clients.conf`,
-   puis `sudo nginx -t && sudo systemctl reload nginx`.
+4. Espace de connexion : ajouter une ligne `<sous-domaine>: { schema: '<schéma>', nom: '<NOM>' }` dans
+   `src/front/lib/espaces.ts` (pas de « _ » dans le sous-domaine) et, si possible, le logo dans
+   `src/front/public/logos/<sous-domaine>.svg|png|webp` ; pour la page à panneau photo, une `vitrine` (photo dans
+   `public/espaces/`, couleurs, phrase) ; puis rebuild et redémarrage du front.
+   DNS, nginx et certificat : rien à faire (`*.itbord.ma`, partie 10).
 5. (Facultatif) Rapports planifiés : ajouter une entrée dans `config/rapports_config.py`.
 6. Test : déposer les 11 fichiers dans le dossier SFTP et suivre le run dans
    « Historique des runs ».
 
 ### Certificat SSL de `itbord.ma`
 
-Renouvelé automatiquement (`certbot.timer`, à 30 jours de l'échéance ; DNS sur `51.255.161.55` et
-port 80 ouvert obligatoires). Vérifier : `sudo certbot certificates` (expiration) et
+Certificat wildcard `itbord.ma` + `*.itbord.ma`, renouvelé automatiquement (`certbot.timer`, à 30 jours
+de l'échéance) par le DNS de Cloudflare : délégation chez Cloudflare et jeton `/etc/letsencrypt/cloudflare.ini`
+valides obligatoires. Vérifier : `sudo certbot certificates` (expiration) et
 `sudo certbot renew --dry-run` (simulation). En cas d'échec : `/var/log/letsencrypt/letsencrypt.log`.
 Détails et dépannage : partie 10.
 
@@ -840,157 +844,296 @@ Sans le Dashboard : `logs/etl_error.log/<CLIENT>/<date>.log`, les fichiers dans
 
 ## 10. Mise en ligne : domaine `itbord.ma` et certificat SSL
 
-**En production depuis le 20/11/2026.** Le front ITBORD (Next.js, port 8504) est servi en HTTPS sur
-**https://itbord.ma** par le nginx du serveur `51.255.161.55`, avec un certificat Let's Encrypt
-renouvelé automatiquement par certbot. (Copie de travail détaillée : `docs/nginx/4th_implementation/README.md`.)
+**En production depuis le 20/11/2026, sous-domaines clients depuis le 26/11/2026.** Le front ITBORD
+(Next.js, port 8504) est servi en HTTPS sur **https://itbord.ma** et sur **`https://<client>.itbord.ma`**
+(ex. `cross.itbord.ma`) par le nginx du serveur `51.255.161.55`. Un seul certificat Let's Encrypt
+**wildcard** (`itbord.ma` + `*.itbord.ma`) couvre tous les clients. Il est renouvelé automatiquement par
+certbot, qui passe par l'API DNS de Cloudflare.
 
 ```
 navigateur ══HTTPS══▶ nginx 51.255.161.55:443 ──▶ 127.0.0.1:8504 (front Next.js) ──▶ 127.0.0.1:8000 (API)
-           itbord.ma   certificat Let's Encrypt
+ itbord.ma             certificat Let's Encrypt   (Host transmis : le front
+ <client>.itbord.ma    itbord.ma + *.itbord.ma     sait quel sous-domaine est demandé)
+
+DNS : registrar Heberjahiz ──délègue──▶ Cloudflare (celine / rayden.ns.cloudflare.com)
+      @, www, * ──A──▶ 51.255.161.55   (« DNS only » : Cloudflare ne voit pas passer le trafic)
 ```
 
+Un nouveau client n'a **rien à faire côté DNS, nginx ou certificat** : `<client>.itbord.ma` répond dès
+maintenant, grâce à l'enregistrement `*` et au certificat wildcard.
+
 ### 10.1 Pourquoi cette méthode
+
+**Domaine principal (20/11/2026)**
 
 | Option étudiée | Verdict |
 |---|---|
 | **Redirections 301 de `*.ittelecom.ma`** (serveur 5.196.101.123, géré par ittelecom) vers `http://51.255.161.55:<port>` | Pas de HTTPS possible : le navigateur finit sur une IP (aucun certificat ne couvre une IP), en clair. Les ports 8506-8509 n'écoutent qu'en local : ces liens ne répondent pas. |
-| **Reverse proxy sur 5.196.101.123** (`proxy_pass` vers notre nginx en HTTPS) | Valable, préparé (`docs/nginx/3rd_implementation/`, `nginx/itbord.conf`, `nginx/ittelecom_proxy_5196.conf`) mais **non déployé** : dépend de l'admin de 5.196. Lancé puis annulé le 19/11/2026. |
+| **Reverse proxy sur 5.196.101.123** (`proxy_pass` vers notre nginx en HTTPS) | Préparé (`nginx/itbord.conf`, `nginx/ittelecom_proxy_5196.conf`), lancé puis annulé le 19/11/2026 : dépend de l'admin de 5.196. **Abandonné.** |
 | **OVH SSL Gateway** | Exige aussi de changer le DNS ; offre payante (Advanced) dès plusieurs sous-domaines ; un seul ensemble IP:port pour tous les domaines. Pas d'avantage ici. |
-| **DNS direct + certbot sur notre nginx** ✅ | Retenu : gratuit, officiel (Let's Encrypt est une autorité reconnue par tous les navigateurs ; certbot est son client recommandé, développé par l'EFF), renouvellement automatique, aucune dépendance externe. |
+| **DNS direct + certbot sur notre nginx** ✅ | Retenu : gratuit, officiel (Let's Encrypt est une autorité reconnue par tous les navigateurs ; certbot est son client recommandé, développé par l'EFF), renouvellement automatique. |
+
+**Un sous-domaine par client (26/11/2026).** Un certificat pour `itbord.ma` ne couvre pas
+`cross.itbord.ma`. Un wildcard `*.itbord.ma` couvre un seul niveau (`cross.itbord.ma` oui, `a.b.itbord.ma`
+non, `itbord.ma` non : il est donc demandé avec `itbord.ma`).
+
+| Option étudiée | Verdict |
+|---|---|
+| **A. Chaque sous-domaine listé dans le certificat** (validation HTTP-01, `certbot --expand`) | Marche avec Heberjahiz, mais une commande certbot à chaque nouveau client, 100 noms au plus, et **les noms des clients deviennent publics** (registres de transparence des certificats, consultables sur crt.sh). |
+| **B1. Wildcard, défi DNS saisi à la main chez Heberjahiz** | Pas de renouvellement automatique : à refaire tous les 90 jours. Écarté. |
+| **B2. Wildcard, DNS délégué à Cloudflare (offre Free) + `certbot-dns-cloudflare`** ✅ | Retenu : gratuit, renouvellement automatique, aucune action par nouveau client, noms des clients non publiés. Heberjahiz n'a **pas d'API DNS** : sans délégation, un wildcard automatique est impossible. |
+| **B3. Wildcard, délégation de `_acme-challenge` à un serveur acme-dns** | Garde le DNS chez Heberjahiz, mais demande d'héberger acme-dns (port 53) ou de faire confiance à un tiers. Plus complexe que B2. |
+| **C. Wildcard payant** | Payant, installation manuelle chaque année. Pas d'intérêt. |
 
 Le certificat est de type **DV** (validation du domaine) : même chiffrement et même cadenas qu'un
 certificat payant. Un certificat OV/EV (validation de la société) ne se justifierait que s'il était exigé
 par un client.
 
 **Un seul front pour tous les clients** (au lieu d'un port Streamlit par client) : le client et le
-profil viennent du jeton de connexion, pas de l'adresse. L'API refuse tout schéma hors
+profil viennent du jeton de connexion, pas de l'adresse. nginx n'a donc **pas de table sous-domaine → port** :
+tous les `*.itbord.ma` vont au même front (8504), avec l'en-tête `Host`. L'API refuse tout schéma hors
 `allowed_schemas` et impose le `co_no` d'un collaborateur ; le cache de l'API (`api/common/cache.py`)
 a une clé par client et par requête (dont `co_no`) ; le front n'a pas de cache partagé (`cache: 'no-store'`).
 Des rapports propres à un client se gèrent de la même façon (liste des clients autorisés par rapport,
-vérifiée par l'API), sans port dédié.
+vérifiée par l'API), sans port dédié. Les cookies de session n'ont pas d'attribut `domain` : chaque
+sous-domaine a sa propre session.
 
-### 10.2 DNS (chez Heberjahiz, registrar de `itbord.ma`)
+### 10.2 DNS : registrar Heberjahiz, zone chez Cloudflare
 
-Espace client Heberjahiz → **Mes services → itbord.ma → Mon domaine**.
+**Heberjahiz reste le registrar** (achat et renouvellement du domaine, échéance **22/09/2027**), mais la
+**zone DNS est gérée par Cloudflare** depuis le 26/11/2026. Les enregistrements se modifient donc
+**uniquement chez Cloudflare** ; l'onglet « Zone Edit » d'Heberjahiz n'a plus d'effet.
 
-- Onglet **DNS** (serveurs DNS) : **non modifié** — reste sur « DNS de redirection »
-  (`dmns1.heberjahiz.com`, `dmns2.heberjahiz.com`), ce qui laisse la zone gérée par Heberjahiz.
-- Onglet **Zone Edit** (enregistrements) :
+**Chez Heberjahiz** : Espace client → **Mes services → itbord.ma → Mon domaine → onglet DNS** →
+« **Mes propres DNS** » (au lieu de « DNS de redirection », `dmns1/dmns2.heberjahiz.com`) :
 
-| Hostname | Type | Avant | Après |
+| Ligne | Serveur DNS | Adresse IP |
+|---|---|---|
+| 1 | `celine.ns.cloudflare.com` | `172.64.34.98` |
+| 2 | `rayden.ns.cloudflare.com` | `162.159.44.163` |
+
+Le formulaire exige des IP, et deux IP de **réseaux différents** : avec `172.64.34.98` et
+`172.64.35.163`, il répond « Vous devez utiliser au moins 2 serveurs dns différents ». Les noms des deux
+serveurs sont propres au compte Cloudflare (affichés dans Cloudflare → Overview).
+
+**Chez Cloudflare** (offre **Free**, gratuite) : zone `itbord.ma`, état **Active**.
+
+| Type | Nom | Contenu | Proxy |
 |---|---|---|---|
-| `@` | A | 169.50.173.20 (parking Heberjahiz) | **51.255.161.55** |
-| `www` | A | 169.50.173.20 | **51.255.161.55** |
-| `*` | A | 169.50.173.20 | **supprimé** (pas de sous-domaines pour l'instant) |
+| A | `itbord.ma` (`@`) | 51.255.161.55 | **DNS only** (nuage gris) |
+| A | `www` | 51.255.161.55 | **DNS only** |
+| A | `*` | 51.255.161.55 | **DNS only** |
 
-Pas d'enregistrement AAAA (IPv6) : nginx n'écoute pas en IPv6 sur 443. Onglet Email/MX non touché.
-Expiration du domaine : **22/09/2027** (à renouveler chez Heberjahiz).
+Pas d'AAAA (IPv6) : nginx n'écoute pas en IPv6 sur 443. Pas de MX : aucun email sur ce domaine.
+Les enregistrements `_acme-challenge` (TXT) n'apparaissent que quelques secondes, pendant un renouvellement.
 
-Vérification : `dig +short itbord.ma @8.8.8.8` et `dig +short www.itbord.ma @8.8.8.8` → `51.255.161.55`
-(sous Windows : `nslookup itbord.ma 8.8.8.8`).
+> ⚠️ **Ne jamais passer ces enregistrements en « Proxied » (nuage orange).** L'assistant d'ajout de
+> Cloudflare les crée en Proxied par défaut (ils ont été repassés en DNS only le 26/11/2026). En Proxied,
+> l'offre Free refuse les envois de plus de **100 Mo** (la page « Dépôt des fichiers » accepte 2 Go ;
+> F_DOCLIGNE de CROSS fait 173 Mo) et coupe les requêtes de plus de **100 s** (erreur 524 ; nginx laisse
+> 300 s aux exports PDF/Excel). Cloudflare terminerait aussi le TLS à la place de notre nginx.
+
+**Compte Cloudflare** : rattaché à une adresse Gmail **personnelle**. Celui qui contrôle ce compte contrôle
+tout le DNS de `itbord.ma`, donc tous les sous-domaines clients. Double authentification à activer ;
+idéalement, ajouter une adresse de l'entreprise comme membre (*Manage Account → Members*).
+
+**Jeton API pour certbot** (Cloudflare → My Profile → API Tokens), nommé `itbord_dashboard` :
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| Permission | Zone → **DNS : Edit**, zone **itbord.ma** uniquement (modèle « Edit zone DNS ») | Le minimum pour créer et supprimer le TXT `_acme-challenge` |
+| Expiration | **Aucune** | certbot s'en sert seul tous les ~60 jours : un jeton expiré casserait le renouvellement sans prévenir |
+| Filtre IP | **Allow** `51.255.161.55` et `2001:41d0:305:2100::1:1d5c` | Inutilisable depuis une autre machine. **Les deux** : le serveur a une IPv6 et peut joindre l'API Cloudflare par elle |
+
+La création d'un jeton est refusée (« An unknown error occurred… Please verify your email ») tant que
+l'adresse email du compte Cloudflare n'est pas vérifiée.
+
+Vérification :
+```bash
+dig +norec NS itbord.ma @f.tld.ma            # registre .ma → celine/rayden.ns.cloudflare.com
+dig +short itbord.ma @8.8.8.8                # 51.255.161.55 (pas une IP Cloudflare 104.x / 172.67.x)
+dig +short cross.itbord.ma @8.8.8.8          # 51.255.161.55 (enregistrement *)
+```
+(sous Windows : `nslookup itbord.ma 8.8.8.8`). Après le changement chez Heberjahiz, le registre `.ma` a
+basculé en moins de 2 heures le 26/11/2026 (prévoir jusqu'à 48 h : TTL de la délégation 30 h) ; le site
+n'a pas été coupé, les deux côtés répondant la même IP.
 
 ### 10.3 Commandes exécutées sur le serveur
 
-certbot 4.0.0 et `python3-certbot-nginx` étaient déjà installés (paquets Ubuntu).
-
+**20/11/2026 — domaine principal** (certbot 4.0.0 et `python3-certbot-nginx` déjà installés) :
 ```bash
-# 1. Certificat (validation HTTP-01 sur le port 80, via nginx) — une fois le DNS propagé
 sudo certbot certonly --nginx -d itbord.ma -d www.itbord.ma -m <email> --agree-tos --no-eff-email
-
-# 2. Site nginx (fichier du dépôt)
 sudo cp /opt/SageAgent/nginx/itbord_ma.conf /etc/nginx/sites-available/itbord_ma.conf
 sudo ln -sf /etc/nginx/sites-available/itbord_ma.conf /etc/nginx/sites-enabled/itbord_ma.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Résultat constaté le 20/11/2026 :
+**26/11/2026 — wildcard `*.itbord.ma`** (après la délégation à Cloudflare) :
+```bash
+# 1. Module certbot pour Cloudflare + jeton (une ligne : dns_cloudflare_api_token = <jeton>)
+sudo apt install -y python3-certbot-dns-cloudflare
+sudo install -m 600 -o root -g root /dev/null /etc/letsencrypt/cloudflare.ini
+sudo nano /etc/letsencrypt/cloudflare.ini
+
+# 2. nginx : sauvegarde, retrait de l'ancienne table Streamlit (*.sageagent.test → ports 8506-8510,
+#    qui n'écoutaient plus), nouvelle config itbord_ma.conf (*.itbord.ma)
+B=/etc/nginx/sauvegarde-$(date +%Y%m%d-%H%M); sudo mkdir -p $B
+sudo cp -a /etc/nginx/sites-available/{itbord_ma,sageagent}.conf /etc/nginx/conf.d/sageagent_clients.conf $B/
+sudo rm /etc/nginx/sites-enabled/sageagent.conf
+sudo mv /etc/nginx/conf.d/sageagent_clients.conf $B/sageagent_clients.conf.retire
+sudo cp /opt/SageAgent/nginx/itbord_ma.conf /etc/nginx/sites-available/itbord_ma.conf
+sudo nginx -t && sudo systemctl reload nginx
+
+# 3. Certificat wildcard : simulation, puis vraie demande (remplace le certificat itbord.ma + www,
+#    même nom, même chemin : rien à changer dans nginx ; www reste couvert par *.itbord.ma)
+sudo certbot certonly --dry-run --dns-cloudflare --dns-cloudflare-credentials /etc/letsencrypt/cloudflare.ini \
+     --dns-cloudflare-propagation-seconds 30 --cert-name itbord.ma -d itbord.ma -d '*.itbord.ma'
+sudo certbot certonly --dns-cloudflare --dns-cloudflare-credentials /etc/letsencrypt/cloudflare.ini \
+     --dns-cloudflare-propagation-seconds 30 --cert-name itbord.ma -d itbord.ma -d '*.itbord.ma' \
+     --deploy-hook "systemctl reload nginx"
+```
+Ne pas ajouter `-d www.itbord.ma` à côté de `*.itbord.ma` : Let's Encrypt refuse un nom déjà couvert par
+le wildcard. L'avertissement `PendingDeprecationWarning` (bibliothèque Python `cloudflare` 2.20 livrée par
+Ubuntu) est sans effet.
+
+Résultat constaté le 26/11/2026 (`curl` sans `-k`, donc certificat vérifié comme par un navigateur) :
 
 | Test | Résultat |
 |---|---|
-| `http://itbord.ma` | 301 → `https://itbord.ma/` |
+| `https://itbord.ma/login` | 200 |
+| `https://cross.itbord.ma/login`, `mm.…`, `client1.…` | 200, certificat valide |
 | `https://www.itbord.ma` | 301 → `https://itbord.ma/` |
-| `https://itbord.ma/login` | 200, en-tête `Strict-Transport-Security: max-age=31536000` |
-| Certificat | `CN=itbord.ma`, SAN `itbord.ma, www.itbord.ma`, émetteur Let's Encrypt `YE1`, clé ECDSA, **valide du 20/11/2026 au 18/02/2027** |
+| `http://cross.itbord.ma` | 301 → `https://cross.itbord.ma/` |
+| `https://51.255.161.55` (IP nue, nom inconnu) | connexion TLS refusée (voulu) |
+| `https://itbord.ma/tech/` | 200 |
+| Certificat | `CN=itbord.ma`, SAN `*.itbord.ma, itbord.ma`, émetteur Let's Encrypt `YE1`, clé ECDSA, **valide du 26/11/2026 au 24/02/2027** |
+| `sudo certbot renew --dry-run` | « all simulated renewals succeeded » |
 
-### 10.4 Fichiers et dossiers créés
+### 10.4 Fichiers et dossiers
 
 **Dans le dépôt (versionnés)**
 
 | Fichier | Rôle |
 |---|---|
-| `nginx/itbord_ma.conf` | Site nginx : HTTP → HTTPS, `www` → domaine nu, HTTPS → `127.0.0.1:8504` avec `Host` (Next.js compare Origin et Host pour les Server Actions, dont le login), `X-Forwarded-Proto https` (cookies de session `Secure`, `lib/session.ts`), `X-Forwarded-For`, HSTS, timeout 300 s (exports PDF/Excel). **Source de vérité** : toute modification se fait ici puis est recopiée dans `/etc/nginx/`. |
-| `docs/nginx/4th_implementation/README.md` | Même démarche, à côté des phases nginx précédentes. |
+| `nginx/itbord_ma.conf` | Site nginx. Bloc 443 **par défaut** avec `ssl_reject_handshake on` (un nom inconnu ou l'IP nue est refusé, au lieu de tomber sur un autre site avec un certificat qui ne correspond pas) ; HTTP → HTTPS pour `itbord.ma` et `*.itbord.ma` (sous-domaine conservé) ; `www` → domaine nu ; HTTPS `itbord.ma *.itbord.ma` → `127.0.0.1:8504` avec `Host` (Next.js compare Origin et Host pour les Server Actions, dont le login ; le front lit le sous-domaine), `X-Forwarded-Proto https` (cookies de session `Secure`, `lib/session.ts`), `X-Forwarded-For`, HSTS, timeout 300 s (exports PDF/Excel) ; `/depot/api/fichiers/` jusqu'à 2 Go en flux ; `/tech` → Dashboard Ops. **Source de vérité** : toute modification se fait ici puis est recopiée dans `/etc/nginx/`. |
+| `nginx/sageagent.conf`, `nginx/sageagent_clients.conf` | Ancienne table `<client>.sageagent.test` → port Streamlit. **Retirées de nginx le 26/11/2026** ; gardées pour l'historique. |
 
 **Sur le serveur (hors dépôt)**
 
 | Chemin | Créé par | Contenu |
 |---|---|---|
 | `/etc/nginx/sites-available/itbord_ma.conf` | nous (copie du dépôt) | Site actif |
-| `/etc/nginx/sites-enabled/itbord_ma.conf` | nous (lien symbolique) | Active le site |
+| `/etc/nginx/sites-enabled/itbord_ma.conf` | nous (lien symbolique) | Active le site (seul site actif avec `default`) |
+| `/etc/nginx/sauvegarde-20261126-1540/` | nous | Configs avant le passage au wildcard : `itbord_ma.conf`, `sageagent.conf`, `sageagent_clients.conf(.retire)` |
+| `/etc/letsencrypt/cloudflare.ini` | nous (root, `600`) | **Jeton API Cloudflare** (`dns_cloudflare_api_token = …`). Secret : jamais dans git. |
 | `/etc/letsencrypt/live/itbord.ma/` | certbot | **Liens** vers la version courante : `fullchain.pem` (certificat + chaîne, utilisé par nginx), `privkey.pem` (**clé privée**, utilisée par nginx), `cert.pem`, `chain.pem`. nginx pointe toujours ici : un renouvellement ne demande aucun changement de config. |
-| `/etc/letsencrypt/archive/itbord.ma/` | certbot | Les vrais fichiers, numérotés (`cert1.pem`, `privkey1.pem`, puis `…2.pem` au renouvellement). |
-| `/etc/letsencrypt/renewal/itbord.ma.conf` | certbot | Paramètres du renouvellement : `authenticator = nginx`, `installer = nginx` (rechargement de nginx après renouvellement), `key_type = ecdsa`. |
-| `/etc/letsencrypt/accounts/` | certbot | Compte ACME Let's Encrypt (lié à l'email fourni). |
+| `/etc/letsencrypt/archive/itbord.ma/` | certbot | Les vrais fichiers, numérotés (`cert1.pem` = certificat du 20/11, `cert2.pem` = wildcard du 26/11, puis `…3.pem`…). |
+| `/etc/letsencrypt/renewal/itbord.ma.conf` | certbot | Paramètres du renouvellement : `authenticator = dns-cloudflare`, `dns_cloudflare_credentials = /etc/letsencrypt/cloudflare.ini`, `dns_cloudflare_propagation_seconds = 30`, `renew_hook = systemctl reload nginx`, `key_type = ecdsa`. |
+| `/etc/letsencrypt/accounts/` | certbot | Compte ACME Let's Encrypt (lié à l'email fourni le 20/11). |
 | `/etc/letsencrypt/renewal-hooks/{pre,deploy,post}/` | certbot | Scripts optionnels lancés autour d'un renouvellement (vides). |
 | `/etc/letsencrypt/options-ssl-nginx.conf`, `ssl-dhparams.pem` | plugin nginx de certbot | Réglages TLS proposés par certbot — **non utilisés** par `itbord_ma.conf`. |
 | `/var/log/letsencrypt/letsencrypt.log` | certbot | Journal des demandes et renouvellements (premier endroit à lire en cas d'échec). |
-| `/etc/nginx/ssl/itbord-backend.{crt,key}` | `install_itbord.sh` (phase 3, annulée) | Certificat auto-signé pour le proxy de 5.196 — sans effet tant que `itbord.conf` est désactivé. |
+| `/etc/nginx/ssl/itbord-backend.{crt,key}` | `install_itbord.sh` (proxy 5.196, abandonné) | Certificat auto-signé sans effet (`itbord.conf` désactivé). |
 
-`/etc/letsencrypt/` contient la clé privée : **jamais dans git**. À inclure dans les sauvegardes du
-serveur (sinon, après une réinstallation, refaire simplement la commande certbot de 10.3).
+`/etc/letsencrypt/` contient la clé privée et le jeton Cloudflare : **jamais dans git**. À inclure dans les
+sauvegardes du serveur (sinon, après une réinstallation : recréer `cloudflare.ini` puis refaire l'étape 3
+de 10.3).
 
 ### 10.5 Renouvellement
 
 - Un certificat Let's Encrypt dure **90 jours**. Le timer systemd `certbot.timer` (installé par le
   paquet) lance `certbot renew` deux fois par jour ; certbot ne renouvelle qu'à **30 jours** de
-  l'échéance, soit vers le **19/01/2027** pour le certificat actuel, puis tous les ~60 jours.
-- Le renouvellement refait la validation HTTP-01 sur le port 80, puis recharge nginx. Aucune action
-  manuelle.
+  l'échéance, soit vers le **25/01/2027** pour le certificat actuel, puis tous les ~60 jours.
+- Le renouvellement passe par le **DNS** (défi DNS-01) : certbot crée un TXT `_acme-challenge.itbord.ma`
+  chez Cloudflare avec le jeton, attend 30 s, Let's Encrypt le vérifie, certbot le supprime puis recharge
+  nginx. Le port 80 n'intervient plus. Aucune action manuelle.
+- Lancé par le timer (sans terminal), `certbot renew` attend d'abord un délai aléatoire de quelques
+  minutes avant de commencer : un `--dry-run` lancé hors terminal peut donc sembler bloqué.
 
 Conditions pour que ça continue de marcher :
-1. **Le DNS de `itbord.ma` et `www.itbord.ma` reste sur `51.255.161.55`.**
-2. **Le port 80 reste ouvert** (si `ufw` est activé : `sudo ufw allow 'Nginx Full'`, pas seulement 443).
-3. Le bloc `listen 80` de `itbord_ma.conf` reste en place (certbot y injecte temporairement le défi).
-4. Le domaine reste payé chez Heberjahiz (échéance 22/09/2027).
+1. **La délégation reste chez Cloudflare** (`celine`/`rayden.ns.cloudflare.com` chez Heberjahiz).
+2. **Le jeton Cloudflare reste valide** : non supprimé, non « roulé » sans mettre à jour `cloudflare.ini`.
+   **Si l'IP du serveur change**, mettre à jour le filtre IP du jeton.
+3. `/etc/letsencrypt/cloudflare.ini` reste en place (root, `600`).
+4. Le domaine reste payé chez Heberjahiz (échéance 22/09/2027) et le compte Cloudflare reste accessible.
 
-Let's Encrypt n'envoie plus d'emails d'alerte avant expiration : vérifier de temps en temps.
+Let's Encrypt n'envoie plus d'emails d'alerte avant expiration : l'alerte du Dashboard Ops (10.8) le fait.
 
 ```bash
-sudo certbot certificates                 # certificats gérés, domaines, date d'expiration
+sudo certbot certificates                 # domaines (itbord.ma *.itbord.ma), date d'expiration
 sudo certbot renew --dry-run              # simulation complète du renouvellement (sans rien changer)
 systemctl list-timers | grep certbot      # prochain passage du timer
-echo | openssl s_client -connect itbord.ma:443 -servername itbord.ma 2>/dev/null \
-  | openssl x509 -noout -dates            # dates du certificat réellement servi (sans sudo)
+echo | openssl s_client -connect cross.itbord.ma:443 -servername cross.itbord.ma 2>/dev/null \
+  | openssl x509 -noout -dates -ext subjectAltName   # certificat réellement servi (sans sudo)
 sudo tail -50 /var/log/letsencrypt/letsencrypt.log
 ```
 
 Renouvellement forcé (si besoin, ex. après un incident) : `sudo certbot renew --force-renewal`
-(à ne pas répéter : Let's Encrypt limite le nombre de certificats par semaine).
+(à ne pas répéter : Let's Encrypt limite à 5 certificats identiques par semaine).
 
 ### 10.6 Dépannage
 
 | Symptôme | Cause probable | Action |
 |---|---|---|
-| `certbot renew` échoue, « Timeout during connect » / « unauthorized » | Port 80 fermé ou DNS modifié | `dig +short itbord.ma @8.8.8.8`, `sudo ufw status`, `curl -I http://itbord.ma` |
+| `certbot renew` : « Invalid access token », « Cannot use the access token from location » ou zone introuvable | Jeton supprimé ou roulé, ou IP du serveur absente du filtre du jeton | Cloudflare → API Tokens : vérifier le jeton et son filtre IP (IPv4 **et** IPv6) ; mettre le nouveau jeton dans `cloudflare.ini` |
+| `certbot renew` : « Incorrect TXT record » / « NXDOMAIN » sur `_acme-challenge` | La délégation n'est plus chez Cloudflare (Heberjahiz) | `dig +norec NS itbord.ma @f.tld.ma` ; remettre `celine`/`rayden` dans « Mes propres DNS » |
 | Navigateur : certificat expiré | Renouvellement en échec depuis 30 jours | Lire `/var/log/letsencrypt/letsencrypt.log`, corriger, `sudo certbot renew` |
+| Navigateur : alerte de certificat sur `<client>.itbord.ma` | Certificat servi sans `*.itbord.ma` (ancienne config, renouvellement raté) | `openssl s_client …` (10.5) ; `sudo certbot certificates` |
+| Dépôt de gros fichiers refusé (413), erreur 524 sur un export, ou IP Cloudflare (104.x / 172.67.x) dans `dig` | Un enregistrement est passé en **Proxied** | Cloudflare → DNS → Records : remettre `@`, `www`, `*` en **DNS only** |
+| `<client>.itbord.ma` introuvable | Enregistrement `*` supprimé chez Cloudflare | Recréer `A * 51.255.161.55` en DNS only |
 | 502 Bad Gateway | Front arrêté | `systemctl status SageAgent_front`, `curl -I http://127.0.0.1:8504/login` |
 | Connexion impossible (erreur « Server Action » / origine) | En-tête `Host` non transmis | Vérifier `proxy_set_header Host $host;` dans `itbord_ma.conf` |
 | Déconnecté à chaque page | Cookies `Secure` non reçus | Vérifier `X-Forwarded-Proto https` dans `itbord_ma.conf` |
 
 ### 10.7 Retour arrière
 
+**Revenir à la config nginx d'avant le wildcard** (le certificat wildcard couvre aussi `itbord.ma`, il
+peut rester) :
 ```bash
-sudo rm /etc/nginx/sites-enabled/itbord_ma.conf
+B=/etc/nginx/sauvegarde-20261126-1540
+sudo cp $B/itbord_ma.conf /etc/nginx/sites-available/itbord_ma.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
-Le front n'écoute plus que sur `127.0.0.1` : pour le rendre de nouveau joignable sans nginx, remettre
-`-H 0.0.0.0` dans `service/SageAgent_front` (puis `cp` vers `/etc/systemd/system/`, `daemon-reload`,
-`restart`) ; il est alors sur `http://51.255.161.55:8504`. Le certificat peut rester dans
-`/etc/letsencrypt` (ou `sudo certbot delete --cert-name itbord.ma` pour le supprimer et arrêter
-son renouvellement).
+(La table Streamlit `sageagent.conf` n'a pas à revenir : les instances 8506-8510 sont arrêtées.)
+
+**Revenir au DNS d'Heberjahiz** : remettre « DNS de redirection » chez Heberjahiz (la zone Heberjahiz
+contient encore `@`, `www` et `*` → 51.255.161.55). Le renouvellement par Cloudflare échouera alors :
+repasser certbot en HTTP-01 (`sudo certbot certonly --nginx --cert-name itbord.ma -d itbord.ma -d www.itbord.ma`),
+ce qui fait perdre les sous-domaines en HTTPS.
+
+**Couper l'accès public** : `sudo rm /etc/nginx/sites-enabled/itbord_ma.conf`, puis
+`sudo nginx -t && sudo systemctl reload nginx`. Le front n'écoute plus que sur `127.0.0.1` : pour le
+rendre de nouveau joignable sans nginx, remettre `-H 0.0.0.0` dans `service/SageAgent_front` (puis `cp`
+vers `/etc/systemd/system/`, `daemon-reload`, `restart`) ; il est alors sur `http://51.255.161.55:8504`.
 
 ### 10.8 Ce qui reste à faire
 
+- [x] **Sous-domaines clients en HTTPS** (fait le 26/11/2026) : DNS délégué à Cloudflare, certificat
+      wildcard `itbord.ma` + `*.itbord.ma`, nginx `*.itbord.ma` → front (10.2 à 10.4).
+- [x] **Un espace de connexion par client** (26/11/2026) : table sous-domaine → schéma dans
+      `src/front/lib/espaces.ts` (`cross`, `mms`, `muliparts`, `rousseau`, `client01` → `client_01`).
+      - Page `/login` propre au client (« Espace CROSS », titre d'onglet `CROSS · ITBORD`, logo
+        `public/logos/<sous-domaine>.svg|png|webp` s'il existe, sinon logo ITBORD ; un logo ajouté n'est
+        servi qu'après un nouveau build). Sous-domaine absent de la table → 404 (`proxy.ts`).
+      - **Refus des comptes des autres clients, appliqué par l'API** : sur un sous-domaine, le front envoie
+        `scope=<schéma>` à `/api/auth/token` ; l'API refuse un compte qui n'a pas ce schéma avec la même
+        réponse qu'un mauvais mot de passe (401, rien ne révèle que le compte existe ailleurs ; journal
+        d'audit : « Compte hors de l'espace … »), et délivre sinon un jeton **limité à ce seul schéma**
+        (`schemas_espace` dans `api/auth/router.py`). Le jeton de rafraîchissement garde l'espace (champ
+        `espace`) : un jeton renouvelé reste limité au même client. Sans `scope` (itbord.ma, Hermes) : rien
+        ne change, le jeton porte tous les schémas du compte.
+      - `proxy.ts` renvoie aussi vers `/login` (cookies effacés) un jeton dont le client n'est pas celui du
+        sous-domaine. Les cookies n'ayant pas d'attribut `domain`, ce cas ne vient que d'un cookie recopié.
+      - **Vitrine** (déployée le 27/11/2026 pour `cross` et `rousseau`) : un espace qui a une entrée `vitrine`
+        dans `lib/espaces.ts` affiche la page de connexion des maquettes (`maquettes/connexion/`, canevas
+        « Maquettes Tableau de Bord ») : panneau photo à gauche (`public/espaces/<sous-domaine>.webp`, voile,
+        nom du client, accroche « Votre activité, lisible en un coup d'œil. », pied « IT Propulsé par ITBORD »),
+        formulaire à droite aux couleurs du client (accent : bouton, trait sous le nom, carré IT), mention
+        « Connexion chiffrée. ». Styles : `.espace-client` dans `app/globals.css`. Les autres espaces gardent la
+        page ITBORD titrée « Espace <NOM> ».
+      - **itbord.ma reste la connexion générique** (tout compte, page ITBORD). `/tech` (Dashboard Ops) ne
+        répond que sur itbord.ma : 404 sur un sous-domaine (`nginx/itbord_ma.conf`).
+- [ ] **Compte Cloudflare** : double authentification, et accès d'une adresse de l'entreprise (10.2).
 - [x] **API fermée au public** (fait le 20/11/2026) : `SageAgent_api` lancé avec `--host 127.0.0.1` ;
       `http://<IP>:8000` ne répond plus (il était sondé chaque jour par des robots). Appelants, tous en
       local : le front (`API_URL`) et Hermes (`API_BASE_URL` dans `~/.hermes/plugins/zoo_api/__init__.py`,
@@ -998,14 +1141,15 @@ son renouvellement).
       reste sans authentification, mais seulement pour les programmes du serveur. Swagger : tunnel SSH
       `ssh -L 8000:127.0.0.1:8000 <utilisateur>@51.255.161.55`, puis `http://localhost:8000/docs`.
 - [x] **Front en local** (fait le 20/11/2026) : `SageAgent_front` lancé avec `-H 127.0.0.1` ; accès public
-      uniquement par **https://itbord.ma**, `http://<IP>:8504` ne répond plus.
+      uniquement par **https://itbord.ma** (et les sous-domaines), `http://<IP>:8504` ne répond plus.
 - [ ] Pare-feu : `sudo ufw allow OpenSSH` (en premier), `sudo ufw allow 'Nginx Full'`, `sudo ufw enable`
       — garder une 2ᵉ session SSH ouverte pendant l'opération.
 - [x] **Instances Streamlit arrêtées** (fait le 20/11/2026) : `SageAgent_dashbi` (8505) et
       `sageagent-dashbi@<client>` (client_01, cross, mms, muliparts, rousseau : 8506 à 8510) sont arrêtés
       **et désactivés** (`systemctl disable --now`) : ils ne redémarrent plus avec le serveur. Tous les clients
-      passent par le front (`https://itbord.ma`). Le Dashboard Ops (8585) n'est pas concerné. Retour arrière :
-      `sudo systemctl enable --now SageAgent_dashbi` (ou `sageagent-dashbi@<client>`).
+      passent par le front. Le Dashboard Ops (8585) n'est pas concerné. Leur table nginx a été retirée le
+      26/11/2026 (10.3). Retour arrière : `sudo systemctl enable --now SageAgent_dashbi` (ou
+      `sageagent-dashbi@<client>`), et remettre `sageagent.conf` depuis la sauvegarde.
 - [x] **Dashboard Ops en service et en local** (fait le 20/11/2026) : service systemd `SageAgent_dashops`
       (`service/SageAgent_dashops`, démarré avec le serveur, relancé s'il s'arrête), qui écoute sur
       `127.0.0.1:8585` seulement. Accès public uniquement par **https://itbord.ma/tech** (nginx) ;
@@ -1018,6 +1162,6 @@ son renouvellement).
       si le certificat est invalide, s'il expire dans moins de 20 jours (certbot renouvelle à 30 jours de
       l'échéance : le renouvellement a donc échoué, voir 10.6) ou si `certbot.timer` est arrêté. Date
       d'expiration et jours restants : page « Services & stockage ». Aucune notification : l'alerte n'est vue
-      qu'en ouvrant le Dashboard Ops.
-- ~~(Plus tard) Si le proxy de 5.196 est déployé : `docs/nginx/3rd_implementation/`.~~ **Abandonné** :
-  cette méthode ne sera pas déployée.
+      qu'en ouvrant le Dashboard Ops. Le certificat wildcard étant le même pour tous les sous-domaines,
+      contrôler `itbord.ma` suffit.
+- ~~(Plus tard) Proxy de 5.196 (`docs/nginx/3rd_implementation/`)~~ **Abandonné** : cette méthode ne sera pas déployée.

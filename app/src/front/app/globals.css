@@ -28,6 +28,8 @@ body { margin: 0; background: var(--fond); color: var(--texte); }
   width: 40px; height: 40px; border-radius: 10px; background: #f08c00; color: #1c1410; text-shadow: none;
   display: grid; place-items: center; font-size: 16px;
 }
+/* Logo du client (public/logos/<sous-domaine>.*) sur un fond blanc, lisible sur la photo quelle que soit sa couleur */
+.connexion .logo-client { display: block; max-width: 240px; max-height: 56px; padding: 8px 14px; border-radius: 12px; background: #fff; object-fit: contain; }
 @keyframes monte { from { opacity: 0; transform: translateY(16px); } }
 
 .connexion .formulaire { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 40px 16px; }
@@ -67,6 +69,79 @@ body { margin: 0; background: var(--fond); color: var(--texte); }
 }
 
 @media (prefers-reduced-motion: reduce) { .connexion .carte { animation: none; } }
+
+/* ---------- Connexion d'un espace client avec vitrine (cross, rousseau : lib/espaces.ts, maquettes/connexion/) ----------
+   Panneau photo aux couleurs du client à gauche, formulaire à droite. Couleurs passées par Connexion.tsx :
+   --accent, --sur-accent, --panneau, --doux-panneau. */
+.espace-client { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(420px, 1fr); background: #f5f5f4; color: #18181b; }
+.espace-client .panneau {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding: 48px 56px;
+  background-color: var(--panneau); background-size: cover, cover; background-repeat: no-repeat; color: #f4f4f5;
+}
+.espace-client .panneau.en-bas { justify-content: flex-end; gap: 28px; }
+.espace-client .panneau.en-bas .entete-client { margin-bottom: auto; }
+.espace-client .entete-client { display: flex; align-items: flex-start; gap: 14px; }
+.espace-client .marque-client { font-size: 30px; font-weight: 800; letter-spacing: 0.06em; line-height: 1; }
+.espace-client .marque-client::after { content: ''; display: block; width: 36px; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--accent); }
+.espace-client .logo-client { display: block; max-width: 240px; max-height: 56px; padding: 8px 14px; border-radius: 12px; background: #fff; object-fit: contain; }
+.espace-client .pastille-espace {
+  margin-left: auto; padding: 6px 12px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 999px;
+  background: rgb(9 13 18 / 45%); font-size: 12.5px; font-weight: 600; color: #e4e4e7;
+}
+.espace-client .accroche { max-width: 520px; }
+.espace-client .accroche h2 { margin: 0; font-size: clamp(30px, 3.1vw, 44px); font-weight: 800; line-height: 1.08; letter-spacing: -0.03em; }
+.espace-client .panneau.en-bas .accroche h2 { font-size: clamp(28px, 2.7vw, 38px); }
+.espace-client .accroche p { margin: 18px 0 0; font-size: 16px; line-height: 1.6; color: var(--doux-panneau); }
+.espace-client .metier { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+.espace-client .metier li { padding: 7px 12px; border-radius: 8px; background: rgb(255 255 255 / 10%); font-size: 13px; font-weight: 600; }
+.espace-client .bas-panneau { display: flex; align-items: center; gap: 28px; font-size: 13px; color: var(--doux-panneau); }
+.espace-client .bas-panneau span { display: inline-flex; align-items: center; gap: 8px; }
+.espace-client .itbord b {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+  background: var(--accent); color: var(--sur-accent); font-size: 10px; font-weight: 800;
+}
+.espace-client .cote-formulaire { display: flex; align-items: center; justify-content: center; padding: 48px 32px; }
+.espace-client .bloc { width: 100%; max-width: 400px; animation: monte 0.5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.espace-client h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+.espace-client .aide { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; color: #52525b; }
+.espace-client .alerte { margin-top: 22px; padding: 12px 14px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 14px; }
+.espace-client .alerte strong { display: block; }
+.espace-client form { margin-top: 26px; display: flex; flex-direction: column; }
+.espace-client label { margin: 14px 0 6px; font-size: 14px; font-weight: 600; color: #3f3f46; }
+.espace-client label:first-of-type { margin-top: 0; }
+.espace-client .champ { position: relative; }
+.espace-client .champ > svg { position: absolute; left: 14px; top: 15px; color: #71717a; }
+.espace-client .champ input {
+  width: 100%; height: 48px; padding: 0 48px 0 42px; border: 1px solid #d4d4d8; border-radius: 10px;
+  background: #fff; color: #18181b; font: inherit; font-size: 15px;
+}
+.espace-client .champ input::placeholder { color: #a1a1aa; }
+.espace-client .champ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.espace-client .champ input[aria-invalid='true'] { border-color: #f87171; }
+.espace-client .oeil {
+  position: absolute; right: 5px; top: 5px; width: 38px; height: 38px; border: 0; border-radius: 8px;
+  background: none; color: #71717a; display: grid; place-items: center; cursor: pointer;
+}
+.espace-client .oeil:hover { background: #f4f4f5; }
+.espace-client .principal {
+  margin-top: 24px; height: 48px; border-radius: 10px; box-shadow: none;
+  background: var(--accent); color: var(--sur-accent); font-weight: 700;
+}
+.espace-client .principal:hover { background: var(--accent); filter: brightness(0.9); }
+.espace-client .garantie {
+  margin: 26px 0 0; padding-top: 18px; border-top: 1px solid #e4e4e7; display: flex; align-items: center; gap: 10px;
+  font-size: 13px; color: #52525b;
+}
+.espace-client .garantie svg { flex-shrink: 0; color: color-mix(in srgb, var(--accent) 75%, #000); }
+/* Téléphone et tablette : le panneau devient un bandeau au-dessus du formulaire */
+@media (max-width: 860px) {
+  .espace-client { grid-template-columns: minmax(0, 1fr); }
+  .espace-client .panneau, .espace-client .panneau.en-bas { justify-content: flex-start; gap: 22px; padding: 28px 24px 30px; }
+  .espace-client .accroche h2, .espace-client .panneau.en-bas .accroche h2 { font-size: 26px; }
+  .espace-client .accroche p, .espace-client .metier, .espace-client .bas-panneau { display: none; }
+  .espace-client .cote-formulaire { align-items: flex-start; padding: 32px 20px 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .espace-client .bloc { animation: none; } }
 
 /* ---------- Thèmes des sections (palettes des maquettes) ---------- */
 .theme-ardoise { --fond: #fafafa; --bord: #e4e4e7; --gris: #f4f4f5; --texte: #09090b; --doux: #52525b; --accent: #2a78d6; --sur-accent: #fff; }

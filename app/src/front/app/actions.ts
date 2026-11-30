@@ -2,6 +2,7 @@
 
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { ESPACES, sousDomaine } from '../lib/espaces'
 import { API_URL, cookiesSession, estHttps, lireJeton } from '../lib/session'
 
 export type ErreurConnexion = { titre: string; message: string; username: string } | null
@@ -14,11 +15,15 @@ export async function connexion(_: ErreurConnexion, form: FormData): Promise<Err
 
   const h = await headers()
   const ip = h.get('x-forwarded-for')
+  const sd = sousDomaine(h.get('host'))
+  const espace = sd ? ESPACES[sd]?.schema : undefined
+  if (sd && !espace) return erreur('Espace inconnu', "Cette adresse ne correspond à aucun client.")
   let r: Response
   try {
     r = await fetch(`${API_URL}/api/auth/token`, {
       method: 'POST',
-      body: new URLSearchParams({ username, password }),
+      // scope : sur cross.itbord.ma, l'API refuse les comptes des autres clients et limite le jeton au schéma cross
+      body: new URLSearchParams({ username, password, ...(espace && { scope: espace }) }),
       headers: ip ? { 'X-Forwarded-For': ip } : {}, // limite de l'API (5 essais / min) par poste, pas pour tout le serveur
     })
   } catch {
