@@ -32,7 +32,7 @@ function Resume({ domaine, k, du, au }: { domaine: 0 | 1; k: { nombre: number; h
         </div>
       </section>
       <section className="carte resume-reste" aria-labelledby="resume-reste">
-        <h2 id="resume-reste">{vente ? 'Reste à encaisser' : 'Reste à payer'}</h2>
+        <h2 id="resume-reste">{vente ? 'Reste à encaisser TTC' : 'Reste à payer'}</h2>
         <div className="reste-ligne">
           <div className="montant-reste">{montant(k.reste)[0]}<span>{montant(k.reste)[1]}</span></div>
           <span className="anneau-reste" role="img" aria-label={`${centre} du montant TTC reste ${vente ? 'à encaisser' : 'à payer'}`}>

@@ -53,5 +53,7 @@ export async function deconnexion() {
   }
   jar.delete('access')
   jar.delete('refresh')
-  redirect('/login')
+  // Pas de redirect() ici : la navigation vers /login est faite côté client par un vrai rechargement du navigateur
+  // (Menu.tsx), pour que la page de connexion soit rendue avec le bon sous-domaine (le re-rendu d'une redirection
+  // de Server Action retombait sur la page ITBORD générique au lieu de celle du client).
 }

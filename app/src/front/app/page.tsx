@@ -246,7 +246,7 @@ async function MonActivite({ p, du, au }: { p: Params; du: string; au: string })
     <Page theme="indigo">
       {entete}
       <Suspense fallback={null}><Alertes plus={plus} ruptures={null} /></Suspense>
-      <div className="grille">
+      <div className="grille-activite">
         <Carte titre="Mon chiffre d'affaires HT" note={h.evolution_pct != null &&
           <Puce ton={h.evolution_pct < 0 ? 'mauvais' : 'bon'}>{pct(h.evolution_pct, true)} vs {annee - 1}</Puce>}>
           <div className="grand-chiffre" title={`${mad(pan.ca_ht)} MAD HT, avoirs déduits`}>{montant(pan.ca_ht)[0]}<span className="unite">{montant(pan.ca_ht)[1]}</span></div>

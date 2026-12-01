@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { useFormStatus } from 'react-dom'
+import { useTransition } from 'react'
 import { deconnexion } from '../app/actions'
 import { RAPPORTS } from '../lib/rapports'
 import { Attente } from './Interactions'
@@ -46,11 +46,16 @@ function Icone({ children }: { children: ReactNode }) {
   )
 }
 
-/** Bouton de déconnexion : verrouillé avec un cercle pendant la déconnexion. */
+/** Bouton de déconnexion : révoque la session (Server Action) puis recharge le navigateur sur /login, pour que la
+ *  page de connexion soit rendue avec le bon sous-domaine (le client). Verrouillé avec un cercle pendant l'opération. */
 function Sortir() {
-  const { pending } = useFormStatus()
+  const [pending, start] = useTransition()
+  const sortir = () => start(async () => {
+    await deconnexion()
+    window.location.assign('/login')
+  })
   return (
-    <button type="submit" className="secondaire large sortir" disabled={pending} aria-busy={pending}>
+    <button type="button" className="secondaire large sortir" disabled={pending} aria-busy={pending} onClick={sortir}>
       {pending && <span className="cercle" aria-hidden="true" />}Se déconnecter
     </button>
   )
@@ -121,9 +126,7 @@ export default function Menu({ client, collaborateur, nom, miseAJour, marque }: 
           </span>
         </div>
       )}
-      <form action={deconnexion}>
-        <Sortir />
-      </form>
+      <Sortir />
     </nav>
   )
 }

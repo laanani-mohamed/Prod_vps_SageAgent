@@ -48,6 +48,14 @@ export const ESPACES: Record<string, { schema: string; nom: string; vitrine?: Vi
       texte: 'Filtres, pièces et consommables : ventes, achats, stock et règlements de votre Sage, réunis dans un seul tableau de bord.',
     },
   },
+  muliteq: {   // MULITEQ Fournitures Industrielles — roulements, transmission, pneumatique
+    schema: 'muliteq', nom: 'MULITEQ', vitrine: {
+      photo: '/espaces/muliteq.webp', cadrage: '28% center', panneau: '#1b2246', fond: '#f5f6fb', doux: '#c3cae6',
+      principale: '#4f5d9c', secondaire: '#f0a24d', accent: '#f0a24d', surAccent: '#1f2547', logoHauteur: 44,
+      voile: 'linear-gradient(180deg, rgb(27 34 70 / 72%) 0%, rgb(27 34 70 / 42%) 26%, rgb(27 34 70 / 84%) 50%, rgb(27 34 70 / 93%) 100%)',
+      texte: 'Roulements, transmission, pneumatique : ventes, achats, stock et règlements de votre Sage, réunis dans un seul tableau de bord.',
+    },
+  },
   rousseau: {
     schema: 'rousseau', nom: 'ROUSSEAU', vitrine: {
       photo: '/espaces/rousseau.webp', cadrage: '78% center', panneau: '#0f1c38', fond: '#f4f6fa', doux: '#bcc8de',
