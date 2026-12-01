@@ -201,6 +201,56 @@ Les 11 tables Sage chargées (référence détaillée des colonnes :
 Format des fichiers : TSV (séparateur tabulation), **sans en-tête**, UTF-8 avec ou sans BOM,
 colonnes **positionnelles** (l'ordre est défini dans `map_data/reference/columns_order_number.py`).
 
+### 4.1 Profils de connexion et ce que chaque profil voit
+
+Les comptes de connexion à la plateforme sont dans la table **`auth.users`** (mot de passe haché bcrypt, jamais
+en clair). Chaque compte est **limité à un seul client** (`allowed_schemas` = un schéma). Deux rôles :
+
+| Rôle | `co_no` | Adresse | Restriction appliquée |
+|---|---|---|---|
+| **directeur** | NULL | sous-domaine de son client (ex. `https://cross.itbord.ma`) | voit **tout** le périmètre de son client |
+| **collaborateur** | un `co_no` de `F_COLLABORATEUR` | sous-domaine de son client | ne voit **que ses propres pièces**, imposé par l'API (`co_no` du jeton, jamais celui envoyé) ; prix d'achat, coût et marge par article retirés par l'API (`sans_couts`, `api/bi/vues.py`) |
+
+**Sous-domaine → schéma** : la correspondance est dans `src/front/lib/espaces.ts` (`ESPACES`). Sur
+`<client>.itbord.ma`, la page `/login` n'accepte que les comptes de ce client (le front envoie `scope=<schéma>` à
+l'API, qui refuse les autres comme un mauvais mot de passe) ; `itbord.ma` reste la connexion générique (tout compte).
+Un sous-domaine absent d'`ESPACES` renvoie 404 (`proxy.ts`). Une `vitrine` facultative donne à la page de connexion
+le logo (`public/logos/<sous-domaine>.png`) et les couleurs du client.
+
+Ce que chaque profil visualise une fois connecté :
+
+| Menu / page | Directeur | Collaborateur |
+|---|---|---|
+| Accueil | **Tableau de bord** : objectif 10 MMAD, CA global, rythme, indicateurs analytiques (marge, impayés, retour, conversion), classements (top clients, fournisseurs, familles, commerciaux) | **Mon activité** : son CA vs N-1, ses alertes (impayés +90 j, clients sans achat récent), ses indicateurs (factures, panier moyen, clients actifs, marge, reste à encaisser), son portefeuille |
+| Mes clients | — (via Ventes › Analyse) | **Mes clients** : son portefeuille (fidèles, nouveaux, réactivés, à relancer, impayés +90 j), lien « Avant visite » par client |
+| Fichier de base / Catalogue | **Fichier de base** : articles (avec prix d'achat), tiers, dépôts, familles | **Catalogue articles** : prix de vente et stock seulement (prix d'achat, coût, marge masqués) |
+| Ventes | Gestion des Ventes (+ onglet Analyse), colonne et filtre Commercial | **Mes ventes** : ses documents, sans colonne ni filtre Commercial |
+| Achats | Gestion des Achats | 🚫 (page absente du menu) |
+| Stock et mouvements | Plan des dépôts, états, alertes, mouvements | 🚫 (page absente du menu) |
+| Règlements | Encaissements **et** décaissements | **Mes encaissements** : encaissements de ses factures seulement |
+| Rapports | les **9** rapports | les **5** sans stock (Chiffre d'affaires, Comparaison CA, Balance par client, Avant visite client, Balance âgée) ; sans regroupement ni colonne Commercial |
+| Bon de commande | oui | oui |
+| Dépôt des fichiers | oui | 🚫 (page absente du menu) |
+
+### 4.2 Accès SFTP et accès plateforme : deux comptes distincts
+
+Un client a (au plus) **deux identifiants, dans deux systèmes séparés** :
+
+- **Accès SFTP** (dépôt des 11 fichiers Sage) : un **utilisateur Linux** (nom = le client, ex. `CROSS`), sans shell,
+  chrooté dans `/var/sftp/upload/<CLIENT>`, mot de passe géré par le système (PAM), créé par `sftp_onboard.sh`.
+- **Accès plateforme** (connexion web) : une ligne de **`auth.users`** (mot de passe haché bcrypt).
+
+À la **création** du client par l'onboarding, le **même mot de passe** est posé sur les deux (le formulaire « Ajouter un
+nouveau client » le saisit une fois). Mais ce sont **deux comptes indépendants** : changer l'un ne change pas l'autre.
+Un mot de passe de connexion modifié ensuite (en base, ou via une réinitialisation) **ne modifie pas** le mot de passe
+SFTP, et inversement. **Seul le compte principal du client (directeur) a un accès SFTP** ; les **collaborateurs n'ont
+pas de compte SFTP** (ils se connectent uniquement à la plateforme).
+
+Le **dépôt manuel** depuis la page « Dépôt des fichiers » (directeur) et le **dépôt SFTP** écrivent dans le **même
+dossier** (`storage_srv/upload/<CLIENT>/` ≡ `/var/sftp/upload/<CLIENT>/`, bind mount) : le watcher ETL traite les
+fichiers quelle que soit leur origine. Les deux méthodes fonctionnent ; elles n'utilisent simplement pas le même
+identifiant (SFTP = utilisateur Linux ; dépôt web = session plateforme du directeur).
+
 ---
 
 ## 5. Arborescence commentée de `app/`
@@ -677,13 +727,14 @@ chaque client déclaré dans `config/rapports_config.py`. Les données passent d
 ## 6. Carte des dépendances (graphify)
 
 Le graphe `/opt/SageAgent/.claude/graphify-out/graph.json` (ouvrable dans `graph_viewer.html`)
-compte 822 nœuds (236 modules, 119 classes, 409 fonctions) et 1 686 liens (dont 1 015 imports).
-Pour le régénérer : `extract_graph.py` puis `analyze_graph.py`.
+compte **1 245 nœuds** (301 modules, 127 classes, 733 fonctions, 58 modules externes, plus la couche
+sémantique : 14 configs d'infra, 6 docs, 4 fichiers de données, 2 scripts) et **2 569 liens** (dont
+1 290 imports, 860 `DEFINES`, 161 mentions, 120 héritages, 47 appels d'API). Il couvre le Python
+(`app/src`, `config`, `utils`), le front TS/TSX (imports, pages et routes Next) et les services systemd.
 
-> ⚠️ Le graphe date du 30/09. Ce qui a été ajouté depuis n'y figure pas : `src/reporting/*`,
-> `config/rapports_config.py`, la partie « stats-tiers » de l'API et du dashboard, les pages
-> `dashboard_ops/views/*` et les services `audit_reader`, `run_volumes`, `system_status`. Relancez
-> graphify pour le mettre à jour.
+Régénéré le **2026-12-01**. Pour le mettre à jour : `extract_graph.py` (ré-extraction AST + fusion de
+`semantic_layer.json`, la couche annotée à la main pour les relations invisibles de l'AST), puis
+`analyze_graph.py` (god nodes, ponts entre communautés) et `build_viewer.py` (le `.html`).
 
 **Taille des groupes de modules** : `api.bi` 44, `api.referentiel` 43, `dashboard_bi` 42,
 `api.stock` 33, `etl` 28, `dashboard_ops` 14, `api.auth` 8, `config` 5, `api.transactions` 5,
@@ -790,15 +841,19 @@ Constatés à la lecture du code. À traiter avant ou pendant la reprise du proj
    API (profil `directeur`, ou `collaborateur` avec son identifiant `co_no` Sage) et l'entrée dans
    `auth.json` avec un port. En ligne de commande, l'équivalent est `sftp_onboard.sh` +
    `utils/auth/create_user.py`.
-3. Dashboard dédié : copier `service/clients/<client>.env` (`PORT=…`) dans
-   `/etc/sageagent/clients/`, puis `sudo systemctl enable --now sageagent-dashbi@<client>`.
+   Le compte directeur créé est **à la fois** l'accès plateforme (`auth.users`) et l'accès SFTP (utilisateur Linux) :
+   même mot de passe à la création, mais deux comptes indépendants ensuite (voir **4.2**).
+3. ~~Dashboard dédié (`sageagent-dashbi@<client>`)~~ : **plus nécessaire** — tous les clients passent par le front
+   unique. (Legacy : un Streamlit par client sur un port, abandonné le 2026-11-20.)
 4. Espace de connexion : ajouter une ligne `<sous-domaine>: { schema: '<schéma>', nom: '<NOM>' }` dans
    `src/front/lib/espaces.ts` (pas de « _ » dans le sous-domaine) et, si possible, le logo dans
    `src/front/public/logos/<sous-domaine>.svg|png|webp` ; pour la page à panneau photo, une `vitrine` (photo dans
-   `public/espaces/`, couleurs, phrase) ; puis rebuild et redémarrage du front.
-   DNS, nginx et certificat : rien à faire (`*.itbord.ma`, partie 10).
-5. (Facultatif) Rapports planifiés : ajouter une entrée dans `config/rapports_config.py`.
-6. Test : déposer les 11 fichiers dans le dossier SFTP et suivre le run dans
+   `public/espaces/`, couleurs, phrase) ; puis rebuild et redémarrage du front. **Sans cette ligne, le sous-domaine
+   renvoie 404.** DNS, nginx et certificat : rien à faire (`*.itbord.ma`, partie 10).
+5. Collaborateurs : **Onboarding → « Créer un profil »** (rôle `collaborateur`, `co_no` de sa fiche Sage) ; chaque
+   création écrit l'accès dans `~/comptes_itbord.csv`. Ce que voit un collaborateur : **4.1**.
+6. (Facultatif) Rapports planifiés : ajouter une entrée dans `config/rapports_config.py`.
+7. Test : déposer les 11 fichiers (SFTP **ou** page « Dépôt des fichiers ») et suivre le run dans
    « Historique des runs ».
 
 ### Certificat SSL de `itbord.ma`

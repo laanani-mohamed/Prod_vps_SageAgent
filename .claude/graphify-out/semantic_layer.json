@@ -1,5 +1,5 @@
 {
- "_note": "Couche sémantique annotée à la main (relations non visibles par l'AST). Revérifiée le 2026-11-24. Fusionnée par extract_graph.py ; une relation dont une extrémité n'existe plus est écartée et signalée.",
+ "_note": "Couche sémantique annotée à la main (relations non visibles par l'AST). Revérifiée le 2026-12-01. Fusionnée par extract_graph.py ; une relation dont une extrémité n'existe plus est écartée et signalée. nginx/sageagent*.conf : routage legacy (un Streamlit par client), retiré de /etc/nginx le 2026-11-26, fichiers conservés pour l'historique ; le vhost actif est nginx/itbord_ma.conf (wildcard *.itbord.ma → front 8504, /tech → dashops 8585).",
  "nodes": [
   {
    "id": "infra:nginx.sageagent_clients_conf",
@@ -72,6 +72,18 @@
    "label": "storage_srv/upload/<CLIENT>/ERREUR_*.txt",
    "type": "data_file",
    "path": "storage_srv/upload"
+  },
+  {
+   "id": "infra:nginx.itbord_ma_conf",
+   "label": "nginx/itbord_ma.conf",
+   "type": "infra_config",
+   "path": "nginx/itbord_ma.conf"
+  },
+  {
+   "id": "data:comptes_itbord_csv",
+   "label": "~/comptes_itbord.csv (accès, hors git, 600)",
+   "type": "data_file",
+   "path": "/home/amohamed/comptes_itbord.csv"
   }
  ],
  "edges": [
@@ -162,6 +174,30 @@
   {
    "source": "mod:app.src.dashboard_ops.services.client_message",
    "target": "data:upload_error_reports",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:nginx.README",
+   "target": "infra:nginx.itbord_ma_conf",
+   "type": "DOCUMENTS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:enregistrer_compte_csv",
+   "target": "data:comptes_itbord_csv",
+   "type": "READS_WRITES",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:mots_de_passe_connus",
+   "target": "data:comptes_itbord_csv",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:mots_de_passe_connus",
+   "target": "data:auth_json",
    "type": "READS",
    "confidence": "EXTRACTED"
   }
