@@ -61,7 +61,7 @@ function Sortir() {
   )
 }
 
-/** `marque` : logo et nom du client, à la place d'ITBORD (collaborateur d'un espace client). */
+/** `marque` : logo et nom du client (lib/espaces.ts), affiché à côté d'ITBORD pour tout compte d'un espace client. */
 export default function Menu({ client, collaborateur, nom, miseAJour, marque }: {
   client: string | null; collaborateur: boolean; nom: string | null; miseAJour: string; marque: { nom: string; logo: string | null } | null
 }) {
@@ -79,16 +79,10 @@ export default function Menu({ client, collaborateur, nom, miseAJour, marque }: 
 
   return (
     <nav className="menu" aria-label="Navigation">
-      {marque ? (
-        <div className="marque">
-          {marque.logo ? <span className="tuile-menu"><img src={marque.logo} alt="" /></span> : <span className="logo">{marque.nom.slice(0, 2)}</span>}
-          <span>{marque.nom}<small className="doux">Espace commercial</small></span>
-        </div>
-      ) : (
-        <div className="marque">
-          <span className="logo">IT</span>BORD
-        </div>
-      )}
+      <div className="marque">
+        <span className="logo">IT</span>BORD
+        {marque?.logo && <span className="tuile-menu" title={marque.nom}><img src={marque.logo} alt={marque.nom} /></span>}
+      </div>
       {PAGES.filter(visible).map(entree)}
 
       <p className="section-menu" id="menu-rapports">Rapports</p>

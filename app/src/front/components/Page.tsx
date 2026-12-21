@@ -7,7 +7,8 @@ import Menu from './Menu'
 
 /** Cadre d'une page : menu + contenu, dans le thème de la section (`accent` remplace sa couleur principale).
  *  Menu : dernière ingestion ETL du client et, pour un collaborateur, son nom (fiche Sage de son co_no).
- *  Collaborateur : couleur principale et logo de son client (lib/espaces.ts), sauf si la page impose son accent (rapports). */
+ *  Logo du client (lib/espaces.ts) à côté d'ITBORD pour tous ; collaborateur : en plus la couleur principale de son
+ *  client, sauf si la page impose son accent (rapports). */
 export default async function Page({ theme = 'ardoise', accent, children }: { theme?: string; accent?: string; children: ReactNode }) {
   const s = await session()
   const collab = estCollaborateur(s)
@@ -15,8 +16,8 @@ export default async function Page({ theme = 'ardoise', accent, children }: { th
     api(`/api/bi/dashboard/last-update?client_schema=${encodeURIComponent(s.client ?? '')}`).catch(() => null),
     collab && s.coNo ? api('/api/referentiel/collaborateurs', { client_schema: s.client, co_no: [s.coNo] }).catch(() => null) : null,
   ])
-  const espace = collab ? espaceDuSchema(s.client) : undefined
-  const couleur = accent ?? espace?.vitrine?.principale
+  const espace = espaceDuSchema(s.client)   // logo du client dans le menu, pour tous les profils
+  const couleur = accent ?? (collab ? espace?.vitrine?.principale : undefined)
   const style = couleur ? ({ '--accent': couleur, '--sur-accent': surCouleur(couleur) } as CSSProperties) : undefined
   return (
     <div className={`appli theme-${theme}`} style={style}>

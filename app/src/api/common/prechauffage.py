@@ -74,11 +74,12 @@ def _passage() -> None:
         signature = (etl, date.today())
         if etl is None or _faits.get(schema) == signature:   # jamais ingéré : rien à préchauffer
             continue
-        if schema in _faits:   # nouvel ETL ou nouvelle journée : les anciens résultats sont périmés
-            cache.vider(schema)
+        # Nouvel ETL ou nouvelle journée : les anciens résultats sont périmés. Vidé aussi au tout premier
+        # ETL d'un client : des pages ouvertes avant (schéma encore vide) ont pu mettre des zéros en cache.
+        cache.vider(schema)
         _faits[schema] = signature
         if not _rendre(schema):
-            del _faits[schema]   # réessayé au prochain passage (sans revider le cache)
+            del _faits[schema]   # réessayé (et revidé) au prochain passage
             return
 
 

@@ -30,6 +30,16 @@ export const ESPACES: Record<string, { schema: string; nom: string; vitrine?: Vi
       texte: 'Ventes, achats, stock par dépôt et règlements : les données de votre Sage, réunies dans un seul tableau de bord.',
     },
   },
+  health: {   // Health Technology — dispositifs médicaux ; logo vert #187e45 et bleu #184884
+    schema: 'health', nom: 'HEALTH TECHNOLOGY', vitrine: {
+      photo: '/espaces/health.webp', cadrage: '45% center', panneau: '#0b2a1a', fond: '#f3f9f5', doux: '#c3e2cf',
+      principale: '#187e45', secondaire: '#3fb36f', accent: '#187e45', surAccent: '#fff', logoHauteur: 52,
+      // bloc opératoire clair : voile léger en haut et au milieu, sombre seulement derrière l'accroche en bas
+      voile: 'linear-gradient(180deg, rgb(9 40 24 / 30%) 0%, rgb(9 40 24 / 5%) 20%, rgb(9 40 24 / 5%) 42%, rgb(9 40 24 / 82%) 64%, rgb(9 40 24 / 94%) 100%)',
+      texte: 'Dispositifs médicaux : ventes, achats, stock et règlements de votre Sage, réunis dans un seul tableau de bord.',
+      accrocheEnBas: true,
+    },
+  },
   mms: {   // Maroc Medical Services
     schema: 'mms', nom: 'MMS', vitrine: {
       photo: '/espaces/mms.webp', cadrage: '40% center', panneau: '#0a2e3a', fond: '#f3f9fb', doux: '#c9e3ea',
