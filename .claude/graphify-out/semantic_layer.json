@@ -1,5 +1,5 @@
 {
- "_note": "Couche sémantique annotée à la main (relations non visibles par l'AST). Revérifiée le 2026-12-01. Fusionnée par extract_graph.py ; une relation dont une extrémité n'existe plus est écartée et signalée. nginx/sageagent*.conf : routage legacy (un Streamlit par client), retiré de /etc/nginx le 2026-11-26, fichiers conservés pour l'historique ; le vhost actif est nginx/itbord_ma.conf (wildcard *.itbord.ma → front 8504, /tech → dashops 8585).",
+ "_note": "Couche sémantique annotée à la main (relations non visibles par l'AST). Revérifiée le 2026-12-21. Fusionnée par extract_graph.py ; une relation dont une extrémité n'existe plus est écartée et signalée. nginx/sageagent*.conf : routage legacy (un Streamlit par client), retiré de /etc/nginx le 2026-11-26, fichiers conservés pour l'historique ; le vhost actif est nginx/itbord_ma.conf (wildcard *.itbord.ma → front 8504, /tech → dashops 8585).",
  "nodes": [
   {
    "id": "infra:nginx.sageagent_clients_conf",
@@ -84,6 +84,24 @@
    "label": "~/comptes_itbord.csv (accès, hors git, 600)",
    "type": "data_file",
    "path": "/home/amohamed/comptes_itbord.csv"
+  },
+  {
+   "id": "data:pg_pipeline_events",
+   "label": "table etl_events.pipeline_events",
+   "type": "data_file",
+   "path": "PostgreSQL Sage_Dev : etl_events.pipeline_events"
+  },
+  {
+   "id": "data:front_build_id",
+   "label": "app/src/front/.next/BUILD_ID",
+   "type": "data_file",
+   "path": "app/src/front/.next/BUILD_ID"
+  },
+  {
+   "id": "data:front_logos",
+   "label": "app/src/front/public/logos",
+   "type": "data_file",
+   "path": "app/src/front/public/logos"
   }
  ],
  "edges": [
@@ -200,6 +218,168 @@
    "target": "data:auth_json",
    "type": "READS",
    "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.repositories.pg_repo.bi_dashboard_repo",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.repositories.pg_repo.bi_analytique_repo",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.repositories.pg_repo.bi_rapport_ca_repo",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.repositories.pg_repo.bi_stats_tiers_repo",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.repositories.pg_repo.bi_visite_client_repo",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.vues_analyse:_entetes",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.vues_analyse:_lignes",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.vues:documents",
+   "target": "mod:app.src.api.bi.vues:_ht_net",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.vues:document",
+   "target": "mod:app.src.api.bi.vues:_ht_net",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.vues:_ht_net",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers:montant_ht",
+   "type": "ALIGNS_WITH",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "mod:app.src.api.common.prechauffage:_passage",
+   "target": "mod:app.src.api.common.cache:vider",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.common.prechauffage",
+   "target": "data:pg_pipeline_events",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.etl.orchestration.event_store:append_event",
+   "target": "data:pg_pipeline_events",
+   "type": "WRITES",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.etl.orchestration.event_store:get_events",
+   "target": "data:pg_pipeline_events",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.depot.router",
+   "target": "data:pg_pipeline_events",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.api.bi.use_cases.last_update_uc",
+   "target": "data:pg_pipeline_events",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.system_status",
+   "target": "data:pg_pipeline_events",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.clients_etat:etat_clients",
+   "target": "data:pg_pipeline_events",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:etat_onboarding",
+   "target": "data:pg_pipeline_events",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:etat_onboarding",
+   "target": "data:front_build_id",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:etat_onboarding",
+   "target": "data:front_logos",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:etat_onboarding",
+   "target": "mod:app.src.dashboard_ops.services.onboarding:_bloc_espace",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:_bloc_espace",
+   "target": "mod:app.src.front.lib.espaces",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:sous_domaines",
+   "target": "mod:app.src.front.lib.espaces",
+   "type": "READS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:changer_mot_de_passe",
+   "target": "mod:app.src.dashboard_ops.services.onboarding:enregistrer_compte_csv",
+   "type": "CALLS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.dashboard_ops.services.onboarding:changer_mot_de_passe",
+   "target": "data:auth_json",
+   "type": "READS_WRITES",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.front.components.Menu",
+   "target": "data:front_logos",
+   "type": "READS",
+   "confidence": "INFERRED"
   }
  ]
 }
