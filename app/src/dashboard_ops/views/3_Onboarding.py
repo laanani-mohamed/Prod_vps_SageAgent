@@ -4,17 +4,21 @@ import streamlit as st
 
 from services.onboarding import (
     append_client_to_registry,
+    changer_etat,
+    changer_mot_de_passe,
+    collaborateurs_sage,
     create_client_schema,
-    collaborateur_existe,
     create_db_user,
     enregistrer_compte_csv,
     is_sftp_provisioned,
     lister_comptes,
+    login_invalide,
     mots_de_passe_connus,
     mot_de_passe_invalide,
     next_available_port,
     provision_sftp,
     read_clients_registry,
+    sous_domaines,
 )
 
 st.title("Onboarding client")
@@ -151,50 +155,112 @@ st.divider()
 st.subheader("Créer un profil")
 st.caption("Ajoute un utilisateur API (directeur ou collaborateur) à un client existant : "
            "ni compte SFTP, ni modification du registre auth.json.")
+if "profil_cree" in st.session_state:   # récapitulatif du profil créé, affiché après le rechargement de la page
+    st.success(st.session_state.pop("profil_cree"))
 
 clients_par_nom = {entry["key"]: entry for entry in registry}
 nom_client = st.selectbox("Nom du client", list(clients_par_nom), index=None, placeholder="Choisir un client…",
                           key="profil_client")
 
 if nom_client:
-    client = clients_par_nom[nom_client]
+    profil_schema = clients_par_nom[nom_client].get("shema", "")
+    sd = sous_domaines().get(profil_schema)
+    adresse = f"https://{sd}.itbord.ma" if sd else "https://itbord.ma"
+    if not sd:
+        st.warning(f"Ce client n'a pas d'espace dans src/front/lib/espaces.ts : son sous-domaine renvoie 404 et ses "
+                   f"comptes ne peuvent se connecter que sur https://itbord.ma. Ajouter son espace (DOCUMENTATION.md, "
+                   f"« Ajouter un nouveau client », étape 4), puis rebuild et redémarrage du front.")
+    collaborateurs = collaborateurs_sage(profil_schema)
+    libelles = {c["co_no"]: f'{c["co_no"]} — {c["nom"]}' + (f' (déjà : {c["login"]})' if c["login"] else "")
+                for c in collaborateurs}
+
     with st.form("profil_form"):
         col1, col2 = st.columns(2)
         with col1:
             profil_login = st.text_input("Login", placeholder="ex: M.AMANOU")
-            st.text_input("Schema DB", value=client.get("shema", ""), disabled=True, key=f"profil_schema_{nom_client}")
-            st.number_input("Port Streamlit dédié", value=int(client.get("port") or 0), disabled=True,
-                            key=f"profil_port_{nom_client}")
             profil_password = st.text_input("Mot de passe", type="password",
                                             help="8 caractères minimum, dont une majuscule et un chiffre.")
+            profil_confirmation = st.text_input("Confirmer le mot de passe", type="password")
         with col2:
+            st.text_input("Schema DB", value=profil_schema, disabled=True, key=f"profil_schema_{nom_client}")
             profil_role = st.selectbox(
                 "Profil API", ["directeur", "collaborateur"],
                 help="directeur : accès complet. collaborateur : uniquement ses propres chiffres.",
             )
-            profil_co_no = st.number_input(
-                "Identifiant collaborateur (co_no Sage)", min_value=0, value=0, step=1,
-                help="Obligatoire pour un collaborateur (F_COLLABORATEUR.co_no, > 0). Ignoré pour un directeur.",
+            profil_co_no = st.selectbox(
+                "Collaborateur Sage", list(libelles), index=None, format_func=libelles.get,
+                placeholder="Choisir un commercial…" if libelles else "Aucun commercial : fichiers pas encore déposés",
+                disabled=not libelles, key=f"profil_co_no_{nom_client}",
+                help="Obligatoire pour un collaborateur (fiche F_COLLABORATEUR du client). Ignoré pour un directeur.",
             )
         profil_submitted = st.form_submit_button("Créer le profil", type="primary")
 
     if profil_submitted:
-        profil_schema = client.get("shema", "")
-        co_no = int(profil_co_no) if profil_role == "collaborateur" else None
-        motif = None
-        if not profil_login.strip():
-            motif = "Le login est obligatoire."
-        elif mot_de_passe_invalide(profil_password):
-            motif = mot_de_passe_invalide(profil_password)
-        elif profil_role == "collaborateur" and not co_no:
-            motif = "L'identifiant collaborateur (co_no > 0) est obligatoire pour un profil collaborateur."
-        elif co_no and not collaborateur_existe(profil_schema, co_no):
-            motif = f"Le collaborateur {co_no} n'existe pas dans {profil_schema}.f_collaborateur."
+        login = profil_login.strip()
+        co_no = profil_co_no if profil_role == "collaborateur" else None
+        motif = (login_invalide(login) or mot_de_passe_invalide(profil_password)
+                 or ("Les deux mots de passe ne correspondent pas." if profil_password != profil_confirmation else None))
+        if not motif and profil_role == "collaborateur":
+            deja = next((c["login"] for c in collaborateurs if c["co_no"] == co_no and c["login"]), None)
+            if not collaborateurs:
+                motif = (f"{profil_schema}.f_collaborateur est vide : le client n'a pas encore déposé ses fichiers. "
+                         f"Un collaborateur ne peut être rattaché qu'après le premier dépôt.")
+            elif co_no is None:
+                motif = "Choisir le collaborateur Sage auquel rattacher ce profil."
+            elif deja:
+                motif = (f"Le collaborateur {co_no} a déjà un compte : « {deja} ». "
+                         f"Pour changer son mot de passe, utiliser « Gérer un compte » ci-dessous.")
         if motif:
             st.error(motif)
         else:
-            profil_ok, profil_message = create_db_user(
-                profil_login.strip(), profil_password, [profil_schema], [profil_role], co_no)
+            profil_ok, profil_message = create_db_user(login, profil_password, [profil_schema], [profil_role], co_no)
             if profil_ok:
-                enregistrer_compte_csv(profil_login.strip(), profil_password)   # fichier des accès tenu à jour
-            (st.success if profil_ok else st.error)(profil_message)
+                enregistrer_compte_csv(login, profil_password)   # fichier des accès tenu à jour
+                st.session_state["profil_cree"] = (
+                    f"Profil {profil_role} « {login} » créé pour {nom_client}. Connexion : {adresse}, identifiant "
+                    f"« {login} » ; mot de passe enregistré dans ~/comptes_itbord.csv (« Afficher les mots de passe »).")
+                st.rerun()   # rafraîchit « Comptes de connexion »
+            st.error(profil_message)
+
+st.divider()
+
+# ── Section E — Gérer un compte ──────────────────────────────────────────────
+st.subheader("Gérer un compte")
+st.caption("Changer le mot de passe d'un compte, ou le désactiver / le réactiver. Un compte désactivé ne peut plus se "
+           "connecter ; une session déjà ouverte s'arrête au plus tard 30 minutes après (fin du jeton d'accès).")
+if "compte_modifie" in st.session_state:
+    st.success(st.session_state.pop("compte_modifie"))
+
+etats = {c["Identifiant"]: c for c in lister_comptes()}
+identifiant = st.selectbox(
+    "Compte", list(etats), index=None, placeholder="Choisir un compte…", key="gerer_compte",
+    format_func=lambda u: f'{u} — {etats[u]["Client"]} · {etats[u]["Profil"]}'
+                          + ("" if etats[u]["Actif"] == "✅" else " · désactivé"),
+)
+
+if identifiant:
+    actif = etats[identifiant]["Actif"] == "✅"
+    col1, col2 = st.columns(2)
+    with col1:
+        with st.form("mdp_form", clear_on_submit=True):
+            nouveau = st.text_input("Nouveau mot de passe", type="password",
+                                    help="8 caractères minimum, dont une majuscule et un chiffre.")
+            confirmation = st.text_input("Confirmer le mot de passe", type="password")
+            mdp_submitted = st.form_submit_button("Changer le mot de passe", type="primary")
+        if mdp_submitted:
+            motif = (mot_de_passe_invalide(nouveau)
+                     or ("Les deux mots de passe ne correspondent pas." if nouveau != confirmation else None))
+            if motif:
+                st.error(motif)
+            else:
+                changer_mot_de_passe(identifiant, nouveau)
+                st.session_state["compte_modifie"] = (
+                    f"Mot de passe de « {identifiant} » changé et enregistré dans ~/comptes_itbord.csv. "
+                    f"Une session déjà ouverte n'est pas coupée.")
+                st.rerun()
+    with col2:
+        st.markdown(f"État : **{'actif' if actif else 'désactivé'}**")
+        if st.button("Désactiver le compte" if actif else "Réactiver le compte", key="etat_compte"):
+            changer_etat(identifiant, not actif)
+            st.session_state["compte_modifie"] = f"Compte « {identifiant} » {'désactivé' if actif else 'réactivé'}."
+            st.rerun()

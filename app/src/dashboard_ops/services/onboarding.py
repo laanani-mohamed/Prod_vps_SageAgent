@@ -187,14 +187,69 @@ def mot_de_passe_invalide(password: str) -> Optional[str]:
     return None
 
 
-def collaborateur_existe(schema: str, co_no: int) -> bool:
-    """True si `co_no` existe dans <schema>.f_collaborateur (contrôle repris à la connexion par l'API)."""
+def login_invalide(login: str) -> Optional[str]:
+    """Motif de refus d'un login (même longueur que UserCreate dans l'API, sans espace, pas de doublon à la casse
+    près : la connexion distingue les majuscules, deux comptes « health » et « HEALTH » prêteraient à confusion)."""
+    if not 3 <= len(login) <= 50:
+        return "Le login doit faire entre 3 et 50 caractères."
+    if re.search(r"\s", login):
+        return "Le login ne doit pas contenir d'espace."
     conn = psycopg2.connect(**DB_CONFIG)
     try:
         with conn.cursor() as cur:
-            cur.execute(sql.SQL("SELECT 1 FROM {}.f_collaborateur WHERE co_no = %s").format(sql.Identifier(schema)),
-                        (co_no,))
-            return cur.fetchone() is not None
+            cur.execute("SELECT username FROM auth.users WHERE lower(username) = lower(%s)", (login,))
+            existant = cur.fetchone()
+    finally:
+        conn.close()
+    return f"Le login existe déjà : « {existant[0]} »." if existant else None
+
+
+def collaborateurs_sage(schema: str) -> List[Dict]:
+    """Commerciaux de <schema>.f_collaborateur (co_no, nom Sage) et, s'il y en a un, le login qui leur est déjà
+    rattaché dans auth.users. Liste vide si le client n'a pas encore déposé ses fichiers."""
+    conn = psycopg2.connect(**DB_CONFIG)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql.SQL("SELECT co_no, CONCAT(co_prenom, ' ', co_nom) FROM {}.f_collaborateur "
+                                "WHERE co_no > 0 ORDER BY co_no").format(sql.Identifier(schema)))
+            collaborateurs = cur.fetchall()
+            cur.execute("SELECT co_no, username FROM auth.users WHERE co_no IS NOT NULL AND %s = ANY(allowed_schemas)",
+                        (schema,))
+            logins = dict(cur.fetchall())
+    finally:
+        conn.close()
+    return [{"co_no": co, "nom": " ".join(nom.split()), "login": logins.get(co)} for co, nom in collaborateurs]
+
+
+def changer_mot_de_passe(username: str, password: str) -> None:
+    """Nouveau mot de passe (haché bcrypt, comme create_api_user) pour `username`, reporté dans COMPTES_CSV et,
+    pour le directeur principal d'un client, dans auth.json (sinon son « pswd » y redevient faux)."""
+    empreinte = CryptContext(schemes=["bcrypt"], deprecated="auto").hash(password)
+    conn = psycopg2.connect(**DB_CONFIG)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("UPDATE auth.users SET hashed_password = %s WHERE username = %s", (empreinte, username))
+    finally:
+        conn.close()
+    enregistrer_compte_csv(username, password)
+    with open(AUTH_JSON_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    entrees = [e for e in data.values() if e.get("login") == username]
+    if entrees:
+        for e in entrees:
+            e["pswd"] = password
+        with open(AUTH_JSON_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4, ensure_ascii=False)
+            f.write("\n")
+
+
+def changer_etat(username: str, actif: bool) -> None:
+    """Active ou désactive `username`. Désactivé : connexion refusée, et la session ouverte n'est plus renouvelée
+    (/api/auth/refresh vérifie is_active), donc coupée au plus tard à l'expiration du jeton d'accès (30 min)."""
+    conn = psycopg2.connect(**DB_CONFIG)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("UPDATE auth.users SET is_active = %s WHERE username = %s", (actif, username))
     finally:
         conn.close()
 
