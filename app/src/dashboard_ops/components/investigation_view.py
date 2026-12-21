@@ -26,7 +26,7 @@ def render_client_message(run_summary: dict) -> None:
     if not run_summary.get("client_message_sent"):
         return
     message = run_summary.get("client_message")
-    with st.expander("📩 Message envoyé au client", expanded=True):
+    with st.expander("Message envoyé au client", expanded=True):
         if message:
             st.code(message, language="text", wrap_lines=True)
         else:
@@ -65,7 +65,7 @@ def render_investigation(client: str, date_str: str, run_summary: dict) -> None:
         return
 
     st.caption(
-        f"📄 Fichier analysé : `{report['filepath']}` — ⚠️ ce fichier a déjà été nettoyé automatiquement "
+        f"Fichier analysé : `{report['filepath']}` — ce fichier a déjà été nettoyé automatiquement "
         "avant l'échec (virgule→point, dates JJ/MM/AAAA→ISO) : ce n'est pas l'exact fichier brut déposé par le client."
     )
 
@@ -80,14 +80,14 @@ def render_investigation(client: str, date_str: str, run_summary: dict) -> None:
         c1.metric("Colonnes attendues", details.get("expected"))
         c2.metric("Lignes en erreur", details.get("total_bad_rows"))
 
-        st.markdown("#### ✅ Lignes propres (exemple)")
+        st.markdown("#### Lignes propres (exemple)")
         clean_df = _rows_table(details.get("clean_sample", []))
         if clean_df is not None:
             st.dataframe(clean_df, width="stretch", hide_index=True)
         else:
             st.caption("Aucune ligne propre trouvée dans ce fichier.")
 
-        st.markdown(f"#### ❌ Lignes fautives ({details.get('total_bad_rows')} au total, {len(details.get('bad_rows', []))} affichées)")
+        st.markdown(f"#### Lignes fautives ({details.get('total_bad_rows')} au total, {len(details.get('bad_rows', []))} affichées)")
         bad_df = _rows_table(details.get("bad_rows", []))
         if bad_df is not None:
             st.dataframe(bad_df, width="stretch", hide_index=True)
@@ -106,14 +106,14 @@ def render_investigation(client: str, date_str: str, run_summary: dict) -> None:
 
         highlight_col = details.get("colonne")
 
-        st.markdown("#### ✅ Lignes propres (avant les lignes fautives)")
+        st.markdown("#### Lignes propres (avant les lignes fautives)")
         clean_df = _rows_table(details.get("clean_sample", []), highlight_col)
         if clean_df is not None:
             st.dataframe(clean_df, width="stretch", hide_index=True)
         else:
             st.caption("Aucune ligne propre trouvée pour cette colonne dans ce fichier.")
 
-        st.markdown(f"#### ❌ Lignes fautives ({details.get('total_bad_rows')} au total, {len(details.get('bad_rows', []))} affichées)")
+        st.markdown(f"#### Lignes fautives ({details.get('total_bad_rows')} au total, {len(details.get('bad_rows', []))} affichées)")
         bad_df = _rows_table(details.get("bad_rows", []), highlight_col)
         if bad_df is not None:
             st.dataframe(bad_df, width="stretch", hide_index=True)

@@ -12,7 +12,8 @@ def is_authenticated() -> bool:
 
 
 def render_login_gate() -> None:
-    st.markdown("## 🔒 SageAgent — Observabilité ETL")
+    st.title("ITBORD Tech")
+    st.caption("Outil interne : observabilité ETL, exploitation et clients.")
 
     if not OPS_DASHBOARD_PASSWORD:
         st.error(

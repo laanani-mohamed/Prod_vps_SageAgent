@@ -295,3 +295,69 @@ def append_client_to_registry(key: str, login: str, schema: str, role: str, port
     with open(AUTH_JSON_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4, ensure_ascii=False)
         f.write("\n")
+
+
+FRONT_DIR = os.path.join(_SRC_DIR, "front")
+
+
+def _bloc_espace(sd: str) -> str:
+    """Texte de l'entrée `sd` dans ESPACES (front/lib/espaces.ts), vide si absente."""
+    with open(ESPACES_TS, "r", encoding="utf-8") as f:
+        blocs = re.split(r"\n  (?=\w+: \{)", f.read())
+    return next((b for b in blocs if b.startswith(f"{sd}: {{")), "")
+
+
+def etat_onboarding(entry: Dict) -> List[Dict]:
+    """Les 7 étapes d'onboarding d'un client du registre, chacune {titre, detail, etat}, etat ∈ ok | attention |
+    neutre, lues sur le serveur : schéma, SFTP, compte directeur, espace (et front rebuildé depuis), page de
+    connexion, premier dépôt, collaborateurs."""
+    schema, cle = entry.get("shema", ""), entry["key"]
+    conn = psycopg2.connect(**DB_CONFIG)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema = %s", (schema,))
+            nb_tables = cur.fetchone()[0]
+            cur.execute("SELECT username, roles[1], is_active FROM auth.users WHERE %s = ANY(allowed_schemas)", (schema,))
+            comptes = cur.fetchall()
+            cur.execute("SELECT MAX(created_at) FROM etl_events.pipeline_events WHERE event_type = 'PipelineCompleted' "
+                        "AND lower(client) IN (lower(%s), lower(%s))", (cle, schema))
+            derniere = cur.fetchone()[0]
+            donnees = nb_collab = 0
+            if nb_tables:
+                cur.execute(sql.SQL("SELECT (SELECT count(*) FROM {s}.f_docentete), (SELECT count(*) FROM {s}.f_collaborateur)")
+                            .format(s=sql.Identifier(schema)))
+                donnees, nb_collab = cur.fetchone()
+    finally:
+        conn.close()
+
+    directeurs = [u for u, r, actif in comptes if r == "directeur" and actif]
+    collabs = [u for u, r, actif in comptes if r == "collaborateur" and actif]
+    inactifs = [u for u, _, actif in comptes if not actif]
+    sd = sous_domaines().get(schema)
+    bloc = _bloc_espace(sd) if sd else ""
+    logo = sd and next((e for e in ("svg", "png", "webp") if os.path.isfile(os.path.join(FRONT_DIR, "public", "logos", f"{sd}.{e}"))), None)
+    build = os.path.join(FRONT_DIR, ".next", "BUILD_ID")
+    a_rebuilder = sd and (not os.path.isfile(build) or os.path.getmtime(ESPACES_TS) > os.path.getmtime(build))
+
+    def etape(titre, ok, detail_ok, detail_ko, ko="attention"):
+        return {"titre": titre, "etat": "ok" if ok else ko, "detail": detail_ok if ok else detail_ko}
+
+    return [
+        etape("Schéma PostgreSQL", nb_tables >= 11, f"{schema}, {nb_tables} tables", f"{schema} : {nb_tables} table(s) sur 11"),
+        etape("Compte SFTP", is_sftp_provisioned(cle), f"Dossier d'upload de {cle} prêt", "Aucun dossier d'upload SFTP"),
+        etape("Compte directeur", bool(directeurs), ", ".join(directeurs) + " actif"
+              + (f" · désactivé : {', '.join(inactifs)}" if inactifs else ""), "Aucun directeur actif"),
+        {"titre": f"Espace {sd}.itbord.ma" if sd else "Espace (sous-domaine)",
+         "etat": "ok" if sd and not a_rebuilder else "attention",
+         "detail": "Déclaré et en ligne" if sd and not a_rebuilder else
+                   "Déclaré, en attente du rebuild du front" if sd else "Absent de front/lib/espaces.ts : 404"},
+        etape("Page de connexion", bool(logo) and "vitrine" in bloc,
+              f"Logo ({logo}) et vitrine aux couleurs du client",
+              "Logo présent, sans vitrine" if logo else "Ni logo ni vitrine : page ITBORD générique", ko="neutre" if logo else "attention"),
+        etape("Premier dépôt de fichiers", bool(donnees),
+              f"{donnees} entêtes · dernière ingestion le {derniere:%d/%m/%Y}" if donnees and derniere else f"{donnees} entêtes",
+              "Aucune donnée dans le schéma"),
+        etape("Collaborateurs", bool(collabs), f"{len(collabs)} profil(s) sur {nb_collab} commercial(aux) Sage",
+              f"{nb_collab} commercial(aux) Sage, aucun profil" if nb_collab else "Après le premier dépôt (F_COLLABORATEUR)",
+              ko="neutre"),
+    ]

@@ -290,7 +290,7 @@ locaux du type `from services.base import …` ou `from components.… import �
 | `.env.mail` | Identifiants SMTP Gmail pour l'envoi des rapports | Ignoré par git (règle `.env.*`). Lu par `reporting/envoi.py`. |
 | `.token` | Jeton stocké en fichier | **N'est utilisé par aucun code.** Versionné dans git : à supprimer du dépôt. |
 | `.gitignore` | Exclusions git propres à `app/` | Ignore `.venv/`, `__pycache__`, `*.log`, `.env.*`, `storage_srv`. Attention : `.env` (sans suffixe) **n'est pas** ignoré. |
-| `.streamlit/config.toml` | Configuration Streamlit par défaut | Port 8505, mode headless, protection XSRF activée, télémétrie désactivée. Les commandes systemd forcent le port. |
+| `.streamlit/config.toml` | Configuration Streamlit par défaut | Port 8505, mode headless, protection XSRF activée, télémétrie désactivée, barre d'outils minimale, thème clair du Dashboard Ops (voir 5.9). Les commandes systemd forcent le port. |
 | `requirements.txt` | Dépendances Python | psycopg2, polars, pyarrow, pandas, fastapi, uvicorn, openpyxl et fpdf (exports de l'API et des rapports planifiés), streamlit, plotly, httpx, tenacity, python-jose, passlib[bcrypt], slowapi, redis, pydantic-settings, watchdog. Contient aussi langgraph, langchain, mcp et pytest, qui ne sont **pas utilisés** pour l'instant (Agent BI prévu). Les dépendances du front sont dans `src/front/package.json`. |
 | `clean_nulls.py` | Script CLI : remplace les mots `NULL` par du vide dans les fichiers d'un dossier | Historique. L'ETL utilise sa propre version, `src/etl/utils/null_cleaner.py`. Usage : `python clean_nulls.py <dossier>`. |
 | `DOCUMENTATION.md` | Ce document | — |
@@ -677,33 +677,37 @@ Outil réservé à l'équipe, **à ne pas exposer aux clients**. Accès par un m
 
 | Fichier | Rôle | Caractéristiques |
 |---|---|---|
-| `app.py` | Point d'entrée | Menu : **Observabilité** (Synthèse, Historique des runs, Investigation), **Exploitation** (Services & stockage, Accès API), **Administration** (Onboarding client). Les commandes d'arrêt et de relance sont dans la docstring. |
+| `app.py` | Point d'entrée | Logo `assets/logo_tech.svg` (`st.logo`), style commun (`components/ui.py`). Menu : **Pilotage** (Synthèse, Uploads & runs, Investigation), **Exploitation** (Services & stockage, Accès API), **Clients** (Clients & onboarding), icônes Material. Les commandes d'arrêt et de relance sont dans la docstring. |
 | `ops_config.py` | Configuration | Charge `app/.env` : `OPS_DASHBOARD_PASSWORD`, `PAGE_TITLE`. |
-| `auth.py` | Écran de mot de passe | `require_auth()`, `logout_button()`. |
+| `auth.py` | Écran de mot de passe | `require_auth()`, `logout_button()`. Écran titré « ITBORD Tech ». |
+
+Apparence (maquette « ITBORD Tech », décembre 2026) : thème clair dans `app/.streamlit/config.toml` (`[theme]` : polices Inter et Manrope, bordures `#e4e4e7`, rayon 10 px ; `[client] toolbarMode = "minimal"` masque le bouton Deploy). Les cartes sont des `st.container(border=True, key="carte_…")` : la règle CSS `st-key-carte` les passe en fond blanc. Pas d'emoji dans les libellés.
 
 | `views/` | Page | Contenu |
 |---|---|---|
-| `0_Synthese.py` | Synthèse | Dépôts par jour et par client : succès, échecs, taille déposée. |
-| `1_Runs.py` | Historique des runs | Runs d'un client pour un jour donné (statut, fichiers, volumétrie, message envoyé au client), avec l'investigation affichée sur place en cas d'échec. |
+| `0_Synthese.py` | Synthèse | Filtres client et période ; cartes **À traiter** (purge en défaut, certificat, service arrêté, échecs d'upload par client, client sans dépôt depuis 7 jours ou sans données) ; 4 indicateurs (uploads, taux de succès, services actifs, jours avant expiration du certificat) ; uploads par jour (Plotly empilé réussis/échecs) ; services et disque ; tableau des clients avec fraîcheur des données ; détail par jour replié. |
+| `1_Runs.py` | Uploads & runs | Filtres client, date et statut (avec effectifs). Liste des runs à gauche ; détail à droite (par défaut le premier échec) : cause, statut, frise des étapes Réception → Noms → Taille → Schéma → Ingestion → Archivage, diagnostic (fichier, table, code) avec bouton « Investiguer ce run », message envoyé au client, fichiers du run, log brut. L'investigation s'affiche en pleine largeur sous le détail. |
 | `2_Investigation.py` | Investigation | Accès direct à l'analyse d'un fichier en erreur. |
-| `3_Onboarding.py` | Onboarding client | Clients existants ; **comptes de connexion** (`auth.users` : client, adresse de l'espace lue dans `front/lib/espaces.ts`, identifiant, actif ; tableaux séparés directeurs / collaborateurs (n° Sage, nom Sage) ; filtre par client ; interrupteur « Afficher les mots de passe » : lus dans `~/comptes_itbord.csv` (hors git, 600 ; reecrit par `enregistrer_compte_csv` a chaque creation de client ou de profil, et a chaque changement de mot de passe) et, en secours, `auth.json` ; affiches seulement si encore valides contre l'empreinte bcrypt de `auth.users`, sinon « inconnu ») ; formulaire : compte SFTP (script via sudo), utilisateur API (`auth.users`), entrée dans le registre `auth.json` (prochain port libre proposé) ; **création d'un profil** (directeur ou collaborateur : login contrôlé — 3 à 50 caractères, sans espace, refusé s'il existe déjà à la casse près ; mot de passe saisi deux fois ; commercial choisi dans la liste `F_COLLABORATEUR` du client, refusé s'il a déjà un compte ; avertissement si le client n'a pas d'espace dans `espaces.ts` ; récapitulatif adresse + identifiant après création) ; **gérer un compte** (changer le mot de passe, reporté dans `~/comptes_itbord.csv` et, pour le directeur principal, dans `auth.json` ; désactiver / réactiver : connexion refusée, session ouverte coupée au plus tard à la fin du jeton d'accès, 30 min). |
+| `3_Onboarding.py` | Clients & onboarding | **Fiche client** : avancement de l'onboarding en 7 étapes (schéma, SFTP, compte directeur, espace — y compris front à reconstruire —, page de connexion, premier dépôt, collaborateurs), calculé par `etat_onboarding()` ; clients existants ; **comptes de connexion** (`auth.users` : client, adresse de l'espace lue dans `front/lib/espaces.ts`, identifiant, actif ; tableaux séparés directeurs / collaborateurs (n° Sage, nom Sage) ; filtre par client ; interrupteur « Afficher les mots de passe » : lus dans `~/comptes_itbord.csv` (hors git, 600 ; reecrit par `enregistrer_compte_csv` a chaque creation de client ou de profil, et a chaque changement de mot de passe) et, en secours, `auth.json` ; affiches seulement si encore valides contre l'empreinte bcrypt de `auth.users`, sinon « inconnu ») ; formulaire : compte SFTP (script via sudo), utilisateur API (`auth.users`), entrée dans le registre `auth.json` (prochain port libre proposé) ; **création d'un profil** (directeur ou collaborateur : login contrôlé — 3 à 50 caractères, sans espace, refusé s'il existe déjà à la casse près ; mot de passe saisi deux fois ; commercial choisi dans la liste `F_COLLABORATEUR` du client, refusé s'il a déjà un compte ; avertissement si le client n'a pas d'espace dans `espaces.ts` ; récapitulatif adresse + identifiant après création) ; **gérer un compte** (changer le mot de passe, reporté dans `~/comptes_itbord.csv` et, pour le directeur principal, dans `auth.json` ; désactiver / réactiver : connexion refusée, session ouverte coupée au plus tard à la fin du jeton d'accès, 30 min). |
 | `4_Services.py` | Services & stockage | État des services systemd SageAgent, taille des files, disque, dossiers de `storage_srv`, **contrôle de la purge** (dernier `ArchivePurged`, chemin réellement visé par chaque script). |
 | `5_Acces_API.py` | Accès API | Journal `auth.audit_logs` : compteurs par action, courbe journalière, détail filtrable. |
 
 | `services/` | Rôle |
 |---|---|
 | `log_reader.py` | Liste des clients et dates présents dans `logs/etl.log/`, lecture des lignes JSON. |
-| `run_status.py` | Regroupement des logs par `run_id` et calcul du statut (SUCCESS si archivé dans `/archives/`, FAILED si dans `/error/` ou en présence d'une ERROR, sinon RUNNING). |
+| `run_status.py` | Regroupement des logs par `run_id` et calcul du statut (SUCCESS si archivé dans `/archives/`, FAILED si dans `/error/` ou en présence d'une ERROR, sinon RUNNING). `etapes_run()` : état de chaque étape d'après le `logger` des lignes ; `message_erreur()` : première ligne ERROR, sans préfixe. |
 | `run_volumes.py` | Volumétrie par fichier d'un run (lue dans le log d'archivage, sinon recalculée avec `file_stats`) et synthèse journalière. |
 | `client_message.py` | Retrouve le `ERREUR_*.txt` envoyé au client pour un run. |
-| `system_status.py` | `systemctl list-units/show` (lecture seule), files d'attente, disque, dossiers de stockage, état de la purge. |
+| `system_status.py` | `systemctl list-units/show` (lecture seule), files d'attente, disque, dossiers de stockage, état de la purge ; `problemes_purge()` liste les défauts de purge (utilisé par Synthèse et Services). |
+| `clients_etat.py` | Par client du registre : dernière ingestion réussie et présence de données ; `fraicheur()` en déduit le libellé et la couleur (alerte au-delà de 7 jours sans dépôt). |
 | `audit_reader.py` | Requêtes SQL paramétrées sur `auth.audit_logs`. |
-| `onboarding.py` | Lecture et écriture de `data_Client/reference/auth.json`, test SFTP, `provision_sftp()` (`sudo -n` + `SFTP_PASSWORD`), `create_db_user()` (réutilise `utils/auth/create_user.py`), `next_available_port()`, `login_invalide()`, `collaborateurs_sage()`, `changer_mot_de_passe()`, `changer_etat()`. |
+| `onboarding.py` | Lecture et écriture de `data_Client/reference/auth.json`, test SFTP, `provision_sftp()` (`sudo -n` + `SFTP_PASSWORD`), `create_db_user()` (réutilise `utils/auth/create_user.py`), `next_available_port()`, `login_invalide()`, `collaborateurs_sage()`, `changer_mot_de_passe()`, `changer_etat()`, `etat_onboarding()`. |
 
 | `components/` | Rôle |
 |---|---|
 | `investigation_view.py` | Rendu de l'investigation (tableau par champ Sage) et du message envoyé au client. |
-| `status_badge.py` | Badge coloré du statut d'un run. |
+| `status_badge.py` | Libellé français et pastille du statut d'un run (Réussi, Échec, En cours). |
+| `ui.py` | Style commun (`appliquer_style()`), pastilles `puce()`, cartes `cartes_a_traiter()`, `frise_etapes()`, `checklist()`, couleurs succès / échec. |
 | `formatting.py` | `fmt_taille` (Ko/Mo), `fmt_entier` (séparateur de milliers). |
 
 ---

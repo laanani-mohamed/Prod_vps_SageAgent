@@ -8,3 +8,25 @@ enableXsrfProtection = true
 [browser]
 gatherUsageStats = false
 
+[client]
+toolbarMode = "minimal"   # pas de bouton « Deploy » dans le Dashboard Ops
+
+
+# Thème du Dashboard Ops (ITBORD Tech) : mêmes couleurs et polices que le front ITBORD (maquette « ITBORD Tech »).
+# Seule app Streamlit encore lancée depuis app/ (les dashboards BI Streamlit sont arrêtés depuis le 20/11/2026).
+[theme]
+base = "light"
+primaryColor = "#09090b"
+backgroundColor = "#fafafa"
+secondaryBackgroundColor = "#f4f4f5"
+textColor = "#09090b"
+borderColor = "#e4e4e7"
+showWidgetBorder = true
+baseRadius = "10px"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap"
+codeFont = "monospace"
+
+[theme.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f4f5"

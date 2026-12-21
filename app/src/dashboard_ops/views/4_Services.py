@@ -5,11 +5,11 @@ import pandas as pd
 import streamlit as st
 
 from services.system_status import (list_services, queue_status, disk_usage, storage_folders, purge_status,
-                                    certificat_status, alerte_certificat)
+                                    certificat_status, alerte_certificat, problemes_purge)
 from components.formatting import fmt_taille, fmt_entier
 
 st.title("Services & stockage")
-if st.button("🔄 Actualiser"):
+if st.button("Actualiser", icon=":material/refresh:"):
     st.cache_data.clear()
 
 
@@ -33,13 +33,13 @@ else:
     inactifs = [s["service"] for s in services if not s["actif"]]
     redemarres = [s["service"] for s in services if s["depuis"] and s["depuis"].date() == now.date()]
     if inactifs:
-        st.error("❌ Service(s) arrêté(s) : " + ", ".join(inactifs))
+        st.error("Service(s) arrêté(s) : " + ", ".join(inactifs))
     if redemarres:
-        st.warning("🔁 Redémarré(s) aujourd'hui (UTC) : " + ", ".join(redemarres)
+        st.warning("Redémarré(s) aujourd'hui (UTC) : " + ", ".join(redemarres)
                    + " — le code en cours d'exécution est celui du disque à cette heure-là.")
     st.dataframe(pd.DataFrame([{
         "Service": s["service"],
-        "État": ("✅ " if s["actif"] else "❌ ") + s["etat"],
+        "État": ("Actif · " if s["actif"] else "Arrêté · ") + s["etat"],
         "Démarré le (UTC)": s["depuis"].strftime("%Y-%m-%d %H:%M") if s["depuis"] else "—",
         "Actif depuis": f"{(now - s['depuis']).days} j {(now - s['depuis']).seconds // 3600} h" if s["depuis"] else "—",
         "Redémarrages auto": s["redemarrages_auto"],
@@ -55,9 +55,9 @@ c2.metric("Expire le (UTC)", cert["expire_le"].strftime("%Y-%m-%d") if cert["exp
 c3.metric("Jours restants", (cert["expire_le"] - now).days if cert["expire_le"] else "—")
 alerte = alerte_certificat(cert)
 if alerte:
-    st.error("❌ " + alerte)
+    st.error(alerte)
 else:
-    st.success("✅ Certificat valide, renouvellement automatique actif (certbot.timer).")
+    st.success("Certificat valide, renouvellement automatique actif (certbot.timer).")
 
 # --- File d'attente ----------------------------------------------------------
 st.markdown("### File d'attente ETL")
@@ -84,21 +84,12 @@ st.dataframe(pd.DataFrame([{
 # --- Purge -------------------------------------------------------------------
 st.markdown("### Purge des archives")
 retention = purge["retention_jours"]
-trop_vieux = [f["dossier"] for f in folders
-              if f["dossier"] in ("archives", "error") and f["plus_ancien"] and (now - f["plus_ancien"]).days > retention]
-problemes = []
-if not purge["planifie"]:
-    problemes.append("aucune tâche cron ne lance la purge")
-for s in purge["scripts"]:
-    if not s["cible_valide"]:
-        problemes.append(f"`{s['script'].split('/app/')[-1]}` vise `{s['cible']}` au lieu de `{purge['chemin_attendu']}`")
-if trop_vieux:
-    problemes.append(f"fichiers de plus de {retention} jours dans : {', '.join(trop_vieux)}")
+problemes = problemes_purge(folders, purge)
 
 p1, p2 = st.columns(2)
 p1.metric("Dernière purge enregistrée", purge["derniere_purge"].strftime("%Y-%m-%d %H:%M") if purge["derniere_purge"] else "Jamais")
 p2.metric("Rétention prévue", f"{retention} jours")
 if problemes:
-    st.error("❌ La purge ne fonctionne pas :\n\n" + "\n".join(f"- {p}" for p in problemes))
+    st.error("La purge ne fonctionne pas :\n\n" + "\n".join(f"- {p}" for p in problemes))
 else:
-    st.success("✅ Purge planifiée, chemins corrects, aucun fichier au-delà de la rétention.")
+    st.success("Purge planifiée, chemins corrects, aucun fichier au-delà de la rétention.")

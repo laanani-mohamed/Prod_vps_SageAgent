@@ -88,3 +88,37 @@ def list_runs_for_day(client: str, date_str: str, log_lines: Optional[List[dict]
     summaries = [summarize_run(run_id, lines) for run_id, lines in grouped.items()]
     summaries.sort(key=lambda s: s.get("started_at") or "", reverse=True)
     return summaries
+
+
+# Étapes affichées dans la frise d'un run (page « Uploads & runs ») : nom → test sur une ligne de log
+_ETAPES = [
+    ("Noms", lambda l: l.get("logger") == "etl.validator.files_names"),
+    ("Taille", lambda l: l.get("logger") == "etl.validator.files_sizes"),
+    ("Schéma", lambda l: l.get("logger") in ("etl.validation.schema_quality", "etl.sage_cleaner")),
+    ("Ingestion", lambda l: (l.get("logger") or "").startswith("etl.ingestor")),
+]
+
+
+def etapes_run(run: dict) -> List[tuple]:
+    """[(étape, état)] d'un run, état ∈ ok | echec | non_atteinte | archive_erreur. Un run réussi a toutes ses
+    étapes à ok (des logs anciens n'ont pas toutes les lignes) ; sinon chaque étape est ok si elle a des lignes sans
+    ERROR, echec si elle en a une, non_atteinte si elle n'a aucune ligne."""
+    if run["status"] == "SUCCESS":
+        return [("Réception", "ok")] + [(nom, "ok") for nom, _ in _ETAPES] + [("Archivé", "ok")]
+    lignes = run.get("raw_lines") or []
+    etapes = [("Réception", "ok")]  # un run n'existe que si des fichiers ont été reçus
+    for nom, test in _ETAPES:
+        siennes = [l for l in lignes if test(l)]
+        etapes.append((nom, "echec" if any(l.get("level") == "ERROR" for l in siennes) else "ok" if siennes else "non_atteinte"))
+    archive = run.get("archive_path") or ""
+    etapes.append(("Archivé (erreur)", "archive_erreur") if "/error/" in archive else ("Archivage", "ok" if archive else "non_atteinte"))
+    return etapes
+
+
+def message_erreur(run: dict) -> Optional[str]:
+    """Message de la première ligne ERROR du run (la cause), sans le préfixe « [Phase n] »."""
+    ligne = next((l for l in run.get("raw_lines") or [] if l.get("level") == "ERROR"), None)
+    if not ligne:
+        return None
+    message = ligne.get("message", "").split("] ", 1)[-1]
+    return message.removeprefix("ÉCHEC — ").removeprefix("ÉCHEC - ")

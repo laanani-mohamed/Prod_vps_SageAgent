@@ -174,3 +174,21 @@ def alerte_certificat(cert: Dict) -> Optional[str]:
     if not cert["timer_actif"]:
         return "certbot.timer est arrêté : le certificat ne sera pas renouvelé automatiquement."
     return None
+
+
+def problemes_purge(folders: List[Dict], purge: Dict) -> List[str]:
+    """Raisons pour lesquelles la purge des archives ne fonctionne pas (liste vide : tout va bien).
+    `folders` : storage_folders() ; `purge` : purge_status()."""
+    now = datetime.now(timezone.utc)
+    retention = purge["retention_jours"]
+    problemes = []
+    if not purge["planifie"]:
+        problemes.append("aucune tâche cron ne lance la purge")
+    for s in purge["scripts"]:
+        if not s["cible_valide"]:
+            problemes.append(f"`{s['script'].split('/app/')[-1]}` vise `{s['cible']}` au lieu de `{purge['chemin_attendu']}`")
+    trop_vieux = [f["dossier"] for f in folders
+                  if f["dossier"] in ("archives", "error") and f["plus_ancien"] and (now - f["plus_ancien"]).days > retention]
+    if trop_vieux:
+        problemes.append(f"fichiers de plus de {retention} jours dans : {', '.join(trop_vieux)}")
+    return problemes

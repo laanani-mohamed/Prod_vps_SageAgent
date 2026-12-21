@@ -24,9 +24,12 @@ import streamlit as st
 
 from ops_config import PAGE_TITLE
 from auth import require_auth, logout_button
+from components.ui import appliquer_style
 from services.system_status import certificat_status, alerte_certificat
 
 st.set_page_config(page_title=PAGE_TITLE, layout="wide", initial_sidebar_state="expanded")
+st.logo(os.path.join(_DASHBOARD_DIR, "assets", "logo_tech.svg"), size="large")
+appliquer_style()
 
 require_auth()
 logout_button()
@@ -38,20 +41,20 @@ def _alerte_certificat():
 
 
 if alerte := _alerte_certificat():   # visible sur toutes les pages ; détail dans « Services & stockage »
-    st.sidebar.error("🔒 " + alerte)
+    st.sidebar.error(alerte, icon=":material/lock:")
 
-pages = {
-    "Observabilité": [
-        st.Page("views/0_Synthese.py", title="Synthèse"),
-        st.Page("views/1_Runs.py", title="Historique des runs"),
-        st.Page("views/2_Investigation.py", title="Investigation"),
+pages = {   # menu de la maquette « ITBORD Tech » : Pilotage, Exploitation, Clients
+    "Pilotage": [
+        st.Page("views/0_Synthese.py", title="Synthèse", icon=":material/dashboard:", default=True),
+        st.Page("views/1_Runs.py", title="Uploads & runs", icon=":material/timeline:"),
+        st.Page("views/2_Investigation.py", title="Investigation", icon=":material/search:"),
     ],
     "Exploitation": [
-        st.Page("views/4_Services.py", title="Services & stockage"),
-        st.Page("views/5_Acces_API.py", title="Accès API"),
+        st.Page("views/4_Services.py", title="Services & stockage", icon=":material/dns:"),
+        st.Page("views/5_Acces_API.py", title="Accès API", icon=":material/shield:"),
     ],
-    "Administration": [
-        st.Page("views/3_Onboarding.py", title="Onboarding client"),
+    "Clients": [
+        st.Page("views/3_Onboarding.py", title="Clients & onboarding", icon=":material/apartment:"),
     ],
 }
 

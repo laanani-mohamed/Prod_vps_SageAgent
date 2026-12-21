@@ -59,7 +59,7 @@ m4.metric("Connexions échouées", _nb("LOGIN", "FAILED"))
 m5.metric("Accès refusés", _nb("ACCESS_DENIED"))
 reuse = _nb("REFRESH_REUSE")
 if reuse:
-    st.warning(f"⚠️ {reuse} réutilisation(s) d'un jeton de rafraîchissement révoqué sur la période : "
+    st.warning(f"{reuse} réutilisation(s) d'un jeton de rafraîchissement révoqué sur la période : "
                "signe possible de vol de jeton, à vérifier dans le détail ci-dessous (action REFRESH_REUSE).")
 
 # Incidents par jour : même unité (nombre d'événements), un seul axe ; les appels réussis

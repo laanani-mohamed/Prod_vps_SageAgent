@@ -2,6 +2,7 @@
 import pandas as pd
 import streamlit as st
 
+from components.ui import checklist
 from services.onboarding import (
     append_client_to_registry,
     changer_etat,
@@ -10,6 +11,7 @@ from services.onboarding import (
     create_client_schema,
     create_db_user,
     enregistrer_compte_csv,
+    etat_onboarding,
     is_sftp_provisioned,
     lister_comptes,
     login_invalide,
@@ -21,12 +23,32 @@ from services.onboarding import (
     sous_domaines,
 )
 
-st.title("Onboarding client")
+st.title("Clients & onboarding")
+registry = read_clients_registry()
+
+# ── Fiche client : où en est son onboarding (maquette « ITBORD Tech ») ────────
+st.subheader("Fiche client")
+fiche = st.selectbox("Client", [e["key"] for e in registry], index=None, placeholder="Choisir un client…",
+                     key="fiche_client")
+if fiche:
+    entree = next(e for e in registry if e["key"] == fiche)
+    etapes = etat_onboarding(entree)
+    faites = sum(e["etat"] == "ok" for e in etapes)
+    with st.container(border=True, key="carte_fiche"):
+        nom, avancement = st.columns([3, 1], vertical_alignment="center")
+        sd = sous_domaines().get(entree.get("shema", ""))
+        nom.markdown(f"### {fiche.upper()}")
+        nom.caption(f"Schéma `{entree.get('shema')}` · " + (f"https://{sd}.itbord.ma" if sd else "pas de sous-domaine")
+                    + f" · SFTP `{fiche}`")
+        avancement.markdown(f"**Onboarding** · {faites} / {len(etapes)}")
+        avancement.progress(faites / len(etapes))
+        checklist(etapes)
+
+st.divider()
 
 # ── Section A — Clients existants ────────────────────────────────────────────
 st.subheader("Clients existants")
 
-registry = read_clients_registry()
 if not registry:
     st.warning("Aucun client trouvé dans data_Client/reference/auth.json.")
 else:
@@ -37,7 +59,7 @@ else:
             "Schema": entry.get("shema"),
             "Rôle": entry.get("role"),
             "Port": entry.get("port"),
-            "SFTP provisionné ?": "✅" if is_sftp_provisioned(entry["key"]) else "❌",
+            "SFTP provisionné ?": "Oui" if is_sftp_provisioned(entry["key"]) else "Non",
         }
         for entry in registry
     ]
