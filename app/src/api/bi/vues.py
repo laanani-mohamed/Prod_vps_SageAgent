@@ -131,6 +131,13 @@ def reglements(schema: str, f: dict, co_no: list) -> dict:
 # ---------------------------------------------------------------------------
 # Documents (ventes, achats, mouvements de stock)
 # ---------------------------------------------------------------------------
+def _ht_net(df: pd.DataFrame, domaine: int) -> pd.DataFrame:
+    """Montant HT des ventes et achats = DO_TotalHTNet (voir sql_helpers.montant_ht : DO_TotalHT n'est pas fiable)."""
+    if domaine in (0, 1) and "do_totalhtnet" in df.columns:
+        df = df.assign(do_totalht=df["do_totalhtnet"])
+    return df
+
+
 def documents(schema: str, f: dict, co_no: list) -> dict:
     """Documents d'un domaine (0 ventes, 1 achats, 2 stock) sur la période : KPIs des factures,
     nombre de documents par type et lignes du type choisi (du plus récent au plus ancien)."""
@@ -144,6 +151,7 @@ def documents(schema: str, f: dict, co_no: list) -> dict:
     for colonne, texte in [("do_piece", f.get("piece")), ("do_tiers", f.get("tiers")), ("ct_intitule", f.get("intitule"))]:
         df = _contient(df, colonne, texte)
     if not df.empty:
+        df = _ht_net(df, domaine)
         df = _num(df, "do_totalht", "do_totalttc", "reste_a_payer")
         if f.get("non_regles"):
             df = df[df["reste_a_payer"] > 0.005]
@@ -174,7 +182,7 @@ def document(schema: str, f: dict, co_no: list) -> dict:
     ent = _ref(DocEnteteRequest(client_schema=schema, co_no=co_no, **cle), "documents-entete")
     if ent.empty:
         raise FileNotFoundError(f"Document {f['piece']} introuvable")
-    ent = _num(ent, "do_totalht", "do_totalttc", "reste_a_payer")
+    ent = _num(_ht_net(ent, domaine), "do_totalht", "do_totalttc", "reste_a_payer")
     if domaine == 2:
         ent["ct_intitule"] = ent["do_tiers"].astype(str).map(_noms_depots(schema))
     e = ent.iloc[0]

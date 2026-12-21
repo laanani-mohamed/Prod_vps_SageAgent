@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from api.bi.business_logic.stats_tiers_calculations import un_an_avant
-from api.bi.repositories.pg_repo.sql_helpers import validate_schema
+from api.bi.repositories.pg_repo.sql_helpers import validate_schema, montant_ht
 from api.common.cache import memo
 from api.db import get_db_connection
 
@@ -99,7 +99,7 @@ def _entetes(schema: str, domaine: int, types: list, co_no: list) -> pd.DataFram
 
     def lire():
         df = _sql(f"""SELECT e.do_piece, e.do_type, e.do_date::date AS d, e.do_tiers, COALESCE(e.co_no, 0) AS co_no,
-                             e.do_totalht AS ht, e.do_totalttc AS ttc, COALESCE(e.do_montantregle, 0) AS regle
+                             {montant_ht()} AS ht, e.do_totalttc AS ttc, COALESCE(e.do_montantregle, 0) AS regle
                       FROM {s}.f_docentete e WHERE e.do_domaine = %s AND e.do_type = ANY(%s){filtre}""",
                   [domaine, types] + p)
         df = _num(df, "ht", "ttc", "regle")
@@ -115,7 +115,7 @@ def _lignes(schema: str, domaine: int, types: list, du: str, au: str, co_no: lis
 
     def lire():
         df = _sql(f"""SELECT l.do_type, e.do_piece, e.do_date::date AS d, e.do_tiers, COALESCE(e.co_no, 0) AS co_no,
-                             e.do_totalht AS ht_piece, l.ar_ref,
+                             {montant_ht()} AS ht_piece, l.ar_ref,
                              COALESCE(NULLIF(TRIM(a.ar_design), ''), l.dl_design, l.ar_ref) AS designation,
                              COALESCE(a.fa_codefamille, '') AS fa_code,
                              COALESCE(NULLIF(TRIM(fa.fa_intitule), ''), NULLIF(a.fa_codefamille, ''), 'Sans famille') AS famille,

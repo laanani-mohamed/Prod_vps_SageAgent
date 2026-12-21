@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Tuple
 
 from api.bi.repositories.base_bi_repo import BaseBIRepository
 from api.bi.repositories.pg_repo._executor import execute_query
-from api.bi.repositories.pg_repo.sql_helpers import validate_schema, co_no_filter
+from api.bi.repositories.pg_repo.sql_helpers import validate_schema, co_no_filter, montant_ht
 
 # Types de documents Sage utilisés
 TYPES_FACTURE = {0: [6, 7], 1: [16, 17]}
@@ -51,7 +51,7 @@ class PgBIStatsTiersRepository(BaseBIRepository):
         d = _DATE.format(col="e.do_date")
         sql = f"""
 SELECT e.do_type, {d} AS do_date, e.do_piece,
-       COALESCE(e.do_totalht, 0) AS do_totalht,
+       {montant_ht()} AS do_totalht,
        COALESCE(e.co_no, 0) AS co_no,
        CASE
            WHEN COALESCE(e.co_no, 0) = 0 THEN 'Non identifié'
@@ -113,7 +113,7 @@ WHERE e.do_domaine = %s AND e.do_tiers = %s AND e.do_type IN ({_in(q.types)})
     def _q_achats_fournisseurs(self, req, schema: str) -> Tuple[str, list, list]:
         d = _DATE.format(col="e.do_date")
         sql = f"""
-SELECT e.do_tiers, SUM(COALESCE(e.do_totalht, 0)) AS achats_ht
+SELECT e.do_tiers, SUM({montant_ht()}) AS achats_ht
 FROM {schema}.f_docentete e
 WHERE e.do_domaine = 1 AND e.do_type IN ({_in(TYPES_FACTURE[1])}) AND {d} >= %s AND {d} <= %s
 GROUP BY e.do_tiers""".strip()

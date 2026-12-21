@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Tuple
 
 from api.bi.repositories.base_bi_repo import BaseBIRepository
 from api.bi.repositories.pg_repo._executor import execute_query
-from api.bi.repositories.pg_repo.sql_helpers import validate_schema, co_no_filter
+from api.bi.repositories.pg_repo.sql_helpers import validate_schema, co_no_filter, montant_ht
 
 
 class PgBIVisiteClientRepository(BaseBIRepository):
@@ -36,7 +36,7 @@ class PgBIVisiteClientRepository(BaseBIRepository):
 SELECT
     e.do_piece,
     CAST(e.do_date AS TEXT) AS do_date,
-    COALESCE(e.do_totalht,  0) AS do_totalht,
+    {montant_ht()} AS do_totalht,
     COALESCE(e.do_totalttc, 0) AS do_totalttc
 FROM {schema}.f_docentete e
 WHERE e.do_domaine = 0
@@ -58,7 +58,7 @@ ORDER BY e.do_date DESC
 SELECT
     e.do_piece,
     CAST(e.do_date AS TEXT) AS do_date,
-    COALESCE(e.do_totalht,  0) AS do_totalht,
+    {montant_ht()} AS do_totalht,
     COALESCE(e.do_totalttc, 0) AS do_totalttc,
     COALESCE(e.do_totalttc, 0) - COALESCE(e.do_montantregle, 0) AS reste_a_payer
 FROM {schema}.f_docentete e

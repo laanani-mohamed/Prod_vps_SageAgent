@@ -9,7 +9,7 @@ from typing import Tuple, List, Dict, Any
 
 from api.bi.repositories.base_bi_repo import BaseBIRepository
 from api.bi.repositories.pg_repo._executor import execute_query
-from api.bi.repositories.pg_repo.sql_helpers import validate_schema, add_date_range, add_in
+from api.bi.repositories.pg_repo.sql_helpers import validate_schema, add_date_range, add_in, montant_ht
 
 
 class PgBIAnalytiqueRepository(BaseBIRepository):
@@ -56,7 +56,7 @@ SELECT
     e.do_domaine,
     e.do_type,
     CAST(e.do_date AS TEXT) AS do_date,
-    e.do_totalht,
+    {montant_ht()} AS do_totalht,
     e.do_totalttc,
     e.do_montantregle,
     e.do_tiers,

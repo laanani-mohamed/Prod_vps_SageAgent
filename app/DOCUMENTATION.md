@@ -169,7 +169,7 @@ ajoutez un indicateur.
 
 | Règle | Détail |
 |---|---|
-| **Chiffre d'affaires en HT** | Tout CA est calculé hors taxes (`do_totalht`). Exceptions en TTC : soldes/créances (encours, balance, reste à payer), DSO et module `transactions`. |
+| **Chiffre d'affaires en HT** | Tout CA est calculé hors taxes : somme du HT des factures (type 6) et factures comptabilisées (type 7) de vente, avoirs déduits. Le HT d'une vente ou d'un achat est **`do_totalhtnet`** (égal à la somme des lignes, signé), via `montant_ht()` de `bi/repositories/pg_repo/sql_helpers.py` ; `do_totalht` n'est pas fiable (MULIPARTS l'envoie à 0 depuis le 08/07/2026) et ne sert plus que pour les documents de stock. Exceptions en TTC : soldes/créances (encours, balance, reste à payer), DSO et module `transactions`. |
 | **Commercial = celui de la pièce** | Le commercial d'une vente est `F_DOCENTETE.co_no` (pas celui de la fiche tiers). `co_no = 0` ou vide → « Non identifié ». Jointure ligne ↔ entête sur `(do_domaine, do_type, do_piece)`. |
 | **Région = `ct_coderegion`** | La région d'un client vient de `F_COMPTET.ct_coderegion`, jamais de `ct_ville`. Vide → « NON RENSEIGNÉE ». |
 | **Domaines Sage** (`do_domaine`) | 0 = Ventes, 1 = Achats, 2 = Stock. |

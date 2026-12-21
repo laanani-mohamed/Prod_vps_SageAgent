@@ -75,6 +75,17 @@ def add_date_range(
     return sql
 
 
+def montant_ht(alias: str = "e") -> str:
+    """
+    Expression SQL du montant HT d'un document (entête F_DOCENTETE).
+    Ventes et achats (domaines 0 et 1) : DO_TotalHTNet, toujours égal à la somme des lignes et signé
+    (avoirs négatifs). DO_TotalHT n'est pas fiable : l'export Sage de MULIPARTS l'envoie à 0 depuis le
+    08/07/2026. Stock (domaine 2) : DO_TotalHT, car DO_TotalHTNet y vaut 0 chez certains clients.
+    """
+    return (f"COALESCE(CASE WHEN {alias}.do_domaine IN (0, 1) THEN {alias}.do_totalhtnet "
+            f"ELSE {alias}.do_totalht END, 0)")
+
+
 def sage_vente_filter(schema_alias: str = "") -> str:
     """
     Retourne la condition WHERE pour les factures de vente Sage :
