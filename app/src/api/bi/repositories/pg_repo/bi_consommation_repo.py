@@ -25,6 +25,21 @@ class PgBIConsommationRepository(BaseBIRepository):
         data, _ = execute_query(self._build_query, req, schema)
         return data
 
+    def fetch_quantites(self, req) -> List[Dict[str, Any]]:
+        """Par article : quantité en stock (Σ AS_QteSto, tous dépôts) et quantité commandée par les clients,
+        pas encore livrée (Σ DL_Qte des bons de commande et préparations de livraison de vente, domaine 0 types 1-2)."""
+        schema = validate_schema(req.client_schema)
+        data, _ = execute_query(lambda _r, s: (f"""
+SELECT ar_ref, SUM(qte_stock) AS qte_stock, SUM(qte_commandee) AS qte_commandee
+FROM (
+    SELECT ar_ref, COALESCE(as_qtesto, 0) AS qte_stock, 0 AS qte_commandee FROM {s}.f_artstock
+    UNION ALL
+    SELECT ar_ref, 0, COALESCE(dl_qte, 0) FROM {s}.f_docligne
+    WHERE do_domaine = 0 AND do_type IN (1, 2) AND ar_ref IS NOT NULL
+) q
+GROUP BY ar_ref""".strip(), [], ["ar_ref", "qte_stock", "qte_commandee"]), req, schema)
+        return data
+
     def _build_query(self, req, schema: str) -> Tuple[str, List[Any], List[str]]:
         params: list = []
 

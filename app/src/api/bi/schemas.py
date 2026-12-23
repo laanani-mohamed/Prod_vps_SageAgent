@@ -58,9 +58,12 @@ class KPIData(BaseModel):
     encours_clients: float = 0.0
     dettes_fournisseurs: Optional[float] = 0.0
     nb_clients_actifs: int = 0
+    nb_clients_total: Optional[int] = None    # comptes clients (F_COMPTET, ct_type 0) ; None pour un commercial
     ca_evolution_monthly: List[dict] = Field(default_factory=list)
     # % de l'objectif / des limites de objectifs_uc (None si le montant n'est pas renvoyé)
+    objectif_ca: Optional[float] = None       # objectif annuel du client (config/objectifs_config.py)
     pct_objectif_ca: Optional[float] = None
+    pct_clients_actifs: Optional[float] = None
     pct_limite_encours: Optional[float] = None
     pct_limite_dettes: Optional[float] = None
 
@@ -99,7 +102,11 @@ class ObjectifsResponse(BaseModel):
 class RapportCARequest(BaseBIRequest):
     date_from: Optional[str] = None
     date_to: Optional[str] = None
-    group_by: str = Field("mois", description="'mois' | 'client' | 'commercial' | 'region'")
+    group_by: str = Field(
+        "mois", description="'mois' | 'client' | 'commercial' | 'region' | 'ville' | 'famille' "
+                            "(ville et famille : CA des lignes, F_DOCLIGNE.dl_montanthtnet)")
+    villes: List[str] = Field(default_factory=list, description="Villes du client (majuscules, comme renvoyées) ; vide = toutes")
+    familles: List[str] = Field(default_factory=list, description="Intitulés de famille d'article ; vide = toutes")
     limit: int = Field(100000000, ge=1)
     co_no: List[int] = Field(default_factory=list, description=CO_NO_DESC)
 
@@ -220,7 +227,8 @@ class KpiAnalytiqueResponse(BaseModel):
     # Taux de retour
     nb_bon_livraison: int = 0
     nb_bon_retour: int = 0
-    taux_retour: float = 0.0         # %
+    nb_facture_retour: int = 0       # factures de vente à HT négatif (retours et avoirs : pas de DO_Provenance)
+    taux_retour: float = 0.0         # % = (bons de retour + factures de retour) ÷ nb_fac
     # Nombre de factures YTD (do_type=6)
     nb_fac: int = 0
     # Taux de conversion Devis → BC

@@ -10,7 +10,7 @@ import { anneeEnCours, lien, lire, type Params } from '../../lib/params'
 //  - CA HT et pièces (factures et avoirs) : rapport chiffre_affaire par client ;
 //  - statut : analyse_ventes (fidèle = actif sur la période et la même période N-1 ; nouveau, réactivé ; à relancer = perdu) ;
 //  - impayé +90 j : rapport balance_agee (90-120 j + plus de 120 j), clients au-dessus de 1 MAD comme l'alerte du tableau de bord.
-const ONGLETS = { tous: 'Tous', fideles: 'Fidèles', gagnes: 'Nouveaux et réactivés', perdus: 'À relancer', impayes: 'Impayés +90 j' } as const
+const ONGLETS = { tous: 'Tous', fideles: 'Fidèles', gagnes: 'Nouveaux et réactivés', perdus: 'À relancer', impayes: 'Non réglées +90 j' } as const
 const SEUIL_IMPAYE = 1   // MAD, même seuil que SEUIL_IMPAYE de api/bi/vues_analyse.py
 const TAILLE = 20
 type Client = { code: string; nom: string; statut: string; ca?: number; pieces?: number; caN1?: number; derniere?: string; impaye: number }
@@ -69,7 +69,7 @@ export default async function MesClients({ searchParams }: { searchParams: Promi
       <Carte titre={ONGLETS[onglet]} note={`${entier(lignes.length)} clients · CA HT net, avoirs déduits`}>
         <Tableau
           colonnes={[{ nom: 'Client' }, { nom: 'Statut', largeur: '150px' }, { nom: `CA HT ${annee}`, droite: true, largeur: '130px' },
-            { nom: 'Factures et avoirs', droite: true, largeur: '120px' }, { nom: 'Repère' }, { nom: 'Impayé +90 j (TTC)', droite: true, largeur: '140px' },
+            { nom: 'Factures et avoirs', droite: true, largeur: '120px' }, { nom: 'Repère' }, { nom: 'Non réglé +90 j (TTC)', droite: true, largeur: '140px' },
             { nom: '', droite: true, largeur: '120px' }]}
           lignes={lignes.slice((page - 1) * TAILLE, page * TAILLE).map((c) => ({
             cle: c.code,

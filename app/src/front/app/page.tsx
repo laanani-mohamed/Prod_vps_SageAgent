@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import Page from '../components/Page'
-import { Barres, Carte, Colonnes, Entete, Kpis, Onglets, Periode, Pile, Puce, SousBloc, Tableau } from '../components/ui'
+import { Aide, Barres, Carte, Colonnes, Entete, Kpis, Onglets, Periode, Pile, Puce, SousBloc, Tableau } from '../components/ui'
 import { api, estCollaborateur, session, vue } from '../lib/api'
 import { annees, court, date, decaler, entier, mad, montant, pct } from '../lib/format'
 import { anneeEnCours, lien, lire, type Params } from '../lib/params'
@@ -19,7 +19,7 @@ function Jauge({ valeur }: { valeur: number | null }) {
 }
 
 /** Anneau : un taux en % (0 à 100). */
-function Anneau({ nom, taux, valeur, detail }: { nom: string; taux: number | null; valeur: string; detail: string }) {
+function Anneau({ nom, taux, valeur, detail, aide }: { nom: string; taux: number | null; valeur: string; detail: string; aide: React.ReactNode }) {
   return (
     <div className="anneau">
       <svg viewBox="0 0 120 120" role="img" aria-label={`${nom} : ${valeur}`}>
@@ -28,6 +28,7 @@ function Anneau({ nom, taux, valeur, detail }: { nom: string; taux: number | nul
         <text x="60" y="66" textAnchor="middle">{valeur}</text>
       </svg>
       <div><strong>{nom}</strong><span className="doux petit">{detail}</span></div>
+      {aide}
     </div>
   )
 }
@@ -41,19 +42,34 @@ async function Anneaux({ analytique }: { analytique: Promise<any> }) {
   return (
     <Carte titre="Indicateurs analytiques">
       <div className="anneaux">
-        <Anneau nom="Marge brute" taux={a?.taux_marge ?? null} valeur={pct(a?.taux_marge)} detail={`${court(a?.marge_brute)} de marge`} />
-        <Anneau nom="Factures impayées" taux={a?.taux_impayes ?? null} valeur={pct(a?.taux_impayes)}
-          detail={`${entier(a?.nb_factures_impayees)} impayées sur ${entier(a?.nb_factures_total)} factures`} />
+        <Anneau nom="Marge brute" taux={a?.taux_marge ?? null} valeur={pct(a?.taux_marge)} detail={`${court(a?.marge_brute)} de marge`} aide={AIDE_MARGE} />
+        <Anneau nom="Factures non réglées" taux={a?.taux_impayes ?? null} valeur={pct(a?.taux_impayes)}
+          detail={`${entier(a?.nb_factures_impayees)} non réglées sur ${entier(a?.nb_factures_total)} factures`}
+          aide={<Aide titre="Factures non réglées" quoi="Part de vos factures de vente qui ne sont pas encore entièrement réglées."
+            formule="Factures dont le reste à payer (TTC − montant réglé) dépasse 1 MAD ÷ toutes les factures de vente × 100, sur tout l'historique (pas seulement la période)."
+            utilite="Suivre le recouvrement : plus le taux monte, plus votre trésorerie reste chez les clients." />} />
         <Anneau nom="Taux de retour" taux={a?.taux_retour ?? null} valeur={pct(a?.taux_retour)}
-          detail={`${entier(a?.nb_bon_retour)} bons de retour sur ${entier(a?.nb_fac)} factures`} />
+          detail={`${entier(a?.nb_bon_retour)} bons de retour + ${entier(a?.nb_facture_retour)} factures de retour sur ${entier(a?.nb_fac)} factures`}
+          aide={<Aide titre="Taux de retour" quoi="Part des ventes de la période qui reviennent, en bons de retour ou en factures de retour."
+            formule="(Bons de retour + factures de retour de la période) ÷ factures de vente de la période × 100. Facture de retour = facture à montant négatif : Sage ne distingue pas ici retour et avoir commercial, les avoirs sont donc comptés."
+            utilite="Repérer un problème de qualité, de livraison ou de conseil à la vente." />} />
         <Anneau nom="Conversion devis → facture" taux={a?.taux_conversion ?? null} valeur={pct(a?.taux_conversion)}
-          detail={`${entier(a?.nb_fac)} factures · ${entier(a?.nb_devis)} devis`} />
+          detail={`${entier(a?.nb_fac)} factures · ${entier(a?.nb_devis)} devis`}
+          aide={<Aide titre="Conversion devis → facture" quoi="Part de l'activité commerciale de la période qui aboutit à une facture."
+            formule="Factures de la période ÷ (factures + devis de la période restés à l'état de devis) × 100. Un devis transformé en commande ou en facture ne compte plus comme devis."
+            utilite="Mesurer l'efficacité commerciale : un taux bas signale des devis qui ne se concrétisent pas." />} />
       </div>
     </Carte>
   )
 }
 
-const OBJECTIF_CA = 10_000_000   // objectif annuel (même valeur que OBJECTIF_CA de api/bi/use_cases/objectifs_uc.py)
+// Textes d'aide (bouton « ? ») communs aux tableaux de bord directeur et collaborateur
+const AIDE_MARGE = <Aide titre="Marge brute" quoi="Ce qui reste du chiffre d'affaires une fois déduit le coût d'achat des articles vendus."
+  formule="Marge = CA HT des lignes de factures − Σ (quantité livrée × coût de revient) ; taux = marge ÷ CA HT × 100. Coût de revient : prix de revient de la ligne, à défaut CMUP, à défaut prix d'achat de la fiche article."
+  utilite="Mesurer la rentabilité des ventes. Les lignes sans aucun coût connu font paraître la marge plus haute qu'elle n'est." />
+const aidePanier = (vos: string) => <Aide titre="Panier moyen" quoi={`Montant HT moyen d'une facture de ${vos}.`}
+  formule="CA HT de la période (avoirs déduits) ÷ nombre de factures de vente positives ; comparé à la même période un an plus tôt."
+  utilite="Savoir si les clients achètent plus ou moins à chaque commande." />
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const brefMAD = (v: number) => (v >= 1e6 ? court(v).replace(' MMAD', ' M') : `${entier(Math.round(v / 1e3))} K`)
 
@@ -171,7 +187,7 @@ async function Alertes({ plus, ruptures }: { plus: Promise<any>; ruptures: Promi
   const [t, r] = await Promise.all([plus, ruptures])
   const items = [
     t && { cle: 'impayes', ton: 'rouge', nb: t.alertes.impayes_90.clients, titre: 'clients à +90 jours',
-      detail: `${court(t.alertes.impayes_90.montant_ttc)} TTC d'impayés de plus de 90 jours`, cible: 'Balance âgée', href: '/rapports/9' },
+      detail: `${court(t.alertes.impayes_90.montant_ttc)} TTC non réglés depuis plus de 90 jours`, cible: 'Balance âgée', href: '/rapports/9' },
     r && { cle: 'ruptures', ton: 'orange', nb: r.ruptures, titre: 'ruptures en classe A',
       detail: `sur ${entier(r.articles_classe_a)} articles qui font 80 % du CA · ${court(r.ca_ht_12_mois)} de CA sur 12 mois`, cible: 'Stock', href: '/stock/alertes?type=rupture' },
     t && { cle: 'inactifs', ton: 'indigo', nb: t.alertes.clients_inactifs.clients, titre: "clients qui n'achètent plus",
@@ -197,18 +213,26 @@ async function Alertes({ plus, ruptures }: { plus: Promise<any>; ruptures: Promi
 }
 
 /** Rythme : CA HT par jour écoulé ; requis : reste de l'objectif annuel ÷ jours restants (vert si le rythme suffit). */
-function Rythme({ rythme }: { rythme: any }) {
+function Rythme({ rythme, du, au }: { rythme: any; du: string; au: string }) {
   if (!rythme || rythme.actuel == null) return null
   const ok = rythme.requis == null || rythme.actuel >= rythme.requis
   const jour = (v: number | null) => (v == null ? 'N/A' : `${entier(Math.round(v))} MAD/j`)
   return (
     <div className="rythmes">
-      <div className={`rythme ${ok ? 'bon' : 'mauvais'}`} title={`CA HT ÷ ${entier(rythme.jours_ecoules)} jours écoulés`}>
+      <div className={`rythme ${ok ? 'bon' : 'mauvais'}`}>
         <span>Rythme actuel</span><strong>{jour(rythme.actuel)}</strong>
+        <Aide titre="Rythme actuel" quoi="Chiffre d'affaires HT réalisé en moyenne par jour sur la période choisie."
+          formule={`CA HT de la période ÷ ${entier(rythme.jours_ecoules)} jours (du ${date(du)} au ${date(au)}, week-ends et jours fériés compris).`}
+          utilite={rythme.requis != null
+            ? "À comparer au « Requis par jour » : la case est verte si vous vendez assez vite pour atteindre l'objectif de l'année, rouge sinon."
+            : "Comparer la vitesse de vente d'une période à l'autre."} />
       </div>
       {rythme.requis != null && (
-        <div className="rythme" title={`Reste de l'objectif ÷ ${entier(rythme.jours_restants)} jours restants`}>
+        <div className="rythme">
           <span>Requis par jour</span><strong>{jour(rythme.requis)}</strong>
+          <Aide titre="Requis par jour" quoi="Chiffre d'affaires HT à réaliser chaque jour, d'ici le 31 décembre, pour atteindre l'objectif annuel."
+            formule={`(Objectif annuel ${court(rythme.objectif)} − CA HT déjà réalisé) ÷ ${entier(rythme.jours_restants)} jours restants jusqu'au 31/12.`}
+            utilite="Savoir l'effort à fournir : si le rythme actuel est plus bas, l'objectif ne sera pas atteint sans accélérer. Calculé seulement quand la période est dans une seule année." />
         </div>
       )}
     </div>
@@ -216,7 +240,7 @@ function Rythme({ rythme }: { rythme: any }) {
 }
 
 /** Accueil d'un collaborateur : ses ventes, son portefeuille et ses encaissements. Vues tdb_plus, analyse_ventes et recouvrement,
- *  périmètre co_no imposé par l'API ; chiffres recoupés en SQL direct le 30/11/2026. Sans l'objectif de l'entreprise (OBJECTIF_CA). */
+ *  périmètre co_no imposé par l'API ; chiffres recoupés en SQL direct le 30/11/2026. Sans l'objectif de l'entreprise (config/objectifs_config.py). */
 async function MonActivite({ p, du, au }: { p: Params; du: string; au: string }) {
   const s = await session()
   const f = { date_from: du, date_to: au }
@@ -247,7 +271,9 @@ async function MonActivite({ p, du, au }: { p: Params; du: string; au: string })
       {entete}
       <Suspense fallback={null}><Alertes plus={plus} ruptures={null} /></Suspense>
       <div className="grille-activite">
-        <Carte titre="Mon chiffre d'affaires HT" note={h.evolution_pct != null &&
+        <Carte titre={<>Mon chiffre d&apos;affaires HT<Aide titre="Mon chiffre d'affaires HT" quoi="Chiffre d'affaires HT de vos factures de vente (le commercial est celui porté par la facture), avoirs déduits."
+          formule="Σ HT net de vos factures et factures comptabilisées de la période − vos avoirs ; comparé à la même période un an plus tôt, mois par mois."
+          utilite="Suivre votre activité et la comparer à l'an dernier." /></>} note={h.evolution_pct != null &&
           <Puce ton={h.evolution_pct < 0 ? 'mauvais' : 'bon'}>{pct(h.evolution_pct, true)} vs {annee - 1}</Puce>}>
           <div className="grand-chiffre" title={`${mad(pan.ca_ht)} MAD HT, avoirs déduits`}>{montant(pan.ca_ht)[0]}<span className="unite">{montant(pan.ca_ht)[1]}</span></div>
           <p className="doux petit">{court(h.ca_ht)} sur la même période en {annee - 1} (du {date(h.du)} au {date(h.au)})</p>
@@ -260,11 +286,22 @@ async function MonActivite({ p, du, au }: { p: Params; du: string; au: string })
         </Carte>
       </div>
       <Kpis items={[
-        { nom: 'Factures', v: entier(pan.factures), sous: `${entier(pan.factures_n1)} en ${annee - 1} · hors avoirs` },
-        { nom: 'Panier moyen', v: `${mad(pan.panier_moyen)} MAD`, ton: pan.evolution_pct < 0 ? 'mauvais' : 'bon', sous: `${pct(pan.evolution_pct, true)} vs ${annee - 1}` },
-        { nom: 'Clients actifs', v: entier(acq.actifs_n), sous: `${entier(acq.actifs_n1)} en ${annee - 1} · ${entier(acq.nouveaux)} nouveaux` },
-        { nom: 'Marge brute', v: pct(mg.taux_marge), sous: `${court(mg.marge)}${sansCout > 0 ? ` · surestimée : ${court(sansCout)} de ventes sans coût connu` : ''}` },
-        { nom: 'Reste à encaisser', v: court(rec.reste), ton: 'mauvais', sous: `sur ${court(rec.ttc)} facturés TTC` },
+        { nom: 'Factures', v: entier(pan.factures), sous: `${entier(pan.factures_n1)} en ${annee - 1} · hors avoirs`,
+          aide: <Aide titre="Factures" quoi="Nombre de vos factures de vente de la période, avoirs exclus."
+            formule="Nombre de factures et factures comptabilisées de la période dont le montant HT est positif ; comparé à la même période un an plus tôt."
+            utilite="Mesurer votre volume de ventes, indépendamment de leur montant." /> },
+        { nom: 'Panier moyen', v: `${mad(pan.panier_moyen)} MAD`, ton: pan.evolution_pct < 0 ? 'mauvais' : 'bon', sous: `${pct(pan.evolution_pct, true)} vs ${annee - 1}`,
+          aide: aidePanier('vos clients') },
+        { nom: 'Clients actifs', v: entier(acq.actifs_n), sous: `${entier(acq.actifs_n1)} en ${annee - 1} · ${entier(acq.nouveaux)} nouveaux`,
+          aide: <Aide titre="Clients actifs" quoi="Vos clients qui ont acheté sur la période."
+            formule="Clients distincts ayant au moins une facture de vente positive de la période ; nouveaux = première facture de leur historique dans la période."
+            utilite="Suivre la taille de votre portefeuille ; les clients perdus sont listés plus bas, à relancer." /> },
+        { nom: 'Marge brute', v: pct(mg.taux_marge), sous: `${court(mg.marge)}${sansCout > 0 ? ` · surestimée : ${court(sansCout)} de ventes sans coût connu` : ''}`,
+          aide: AIDE_MARGE },
+        { nom: 'Reste à encaisser', v: court(rec.reste), ton: 'mauvais', sous: `sur ${court(rec.ttc)} facturés TTC`,
+          aide: <Aide titre="Reste à encaisser" quoi="Montant TTC de vos factures de la période que les clients n'ont pas encore réglé."
+            formule="Σ (TTC − montant réglé) des factures de vente de la période, avoirs déduits."
+            utilite="Savoir quels encaissements relancer : le détail est sur la page Règlements." /> },
       ]} />
       <Carte titre="Mon portefeuille" note={`clients actifs ${annee} comparés à la même période ${annee - 1}`}>
         <Pile segments={[
@@ -310,7 +347,10 @@ export default async function TableauDeBord({ searchParams }: { searchParams: Pr
       </Suspense>
 
       <div className="grille">
-        <Carte titre="Chiffre d'Affaires (objectif 10 MMAD)" note={<Puce>{du.slice(0, 4) === au.slice(0, 4) ? `YTD ${au.slice(0, 4)}` : 'Période'}</Puce>}>
+        <Carte titre={<>Chiffre d&apos;Affaires (objectif {court(k.objectif_ca)})<Aide titre="Chiffre d'affaires et objectif"
+          quoi="Chiffre d'affaires hors taxes de la période : factures de vente (factures et factures comptabilisées), avoirs déduits."
+          formule={`CA HT = Σ HT net des factures de vente − avoirs, du ${date(du)} au ${date(au)}. Jauge : CA HT ÷ objectif annuel (${court(k.objectif_ca)}) × 100. Dessous : même période un an et deux ans plus tôt.`}
+          utilite="Suivre l'activité commerciale et voir où vous en êtes par rapport à l'objectif de l'année." /></>} note={<Puce>{du.slice(0, 4) === au.slice(0, 4) ? `YTD ${au.slice(0, 4)}` : 'Période'}</Puce>}>
           <div className="ca-ligne">
             <div className="ca-gauche">
               <div className="grand-chiffre" title={`${mad(k.chiffre_affaires)} MAD HT`}>
@@ -318,7 +358,7 @@ export default async function TableauDeBord({ searchParams }: { searchParams: Pr
               </div>
               <Jauge valeur={k.pct_objectif_ca ?? null} />
             </div>
-            <Rythme rythme={t?.rythme} />
+            <Rythme rythme={t?.rythme} du={du} au={au} />
           </div>
           <div className="pied-carte">
             <span>Chiffre d&apos;Affaires {annees(t?.historique?.[0]?.du ?? `${Number(du.slice(0, 4)) - 1}`, t?.historique?.[0]?.au ?? `${Number(au.slice(0, 4)) - 1}`)}</span>
@@ -341,23 +381,39 @@ export default async function TableauDeBord({ searchParams }: { searchParams: Pr
       </div>
 
       <Kpis items={[
-        { nom: 'Encours clients', v: court(k.encours_clients), progres: k.pct_limite_encours, sous: `${pct(k.pct_limite_encours)} de la limite 30 MMAD` },
-        { nom: 'Clients actifs', v: entier(k.nb_clients_actifs), sous: 'au moins une facture de vente' },
-        { nom: 'Panier moyen', v: pm?.panier_moyen == null ? 'N/A' : `${entier(Math.round(pm.panier_moyen))} MAD`,
+        { nom: 'Encours clients', v: court(k.encours_clients), progres: k.pct_limite_encours, sous: `${pct(k.pct_limite_encours)} de la limite 30 MMAD`,
+          aide: <Aide titre="Encours clients" quoi="Montant TTC que vos clients vous doivent encore, toutes dates confondues."
+            formule="Σ (TTC − montant réglé) des factures de vente non soldées, sur tout l'historique. Barre : encours ÷ limite de 30 MMAD."
+            utilite="Surveiller le risque client et la trésorerie ; la barre passe au rouge au-delà de la limite." /> },
+        { nom: 'Clients actifs', v: k.nb_clients_total ? `${entier(k.nb_clients_actifs)} / ${entier(k.nb_clients_total)}` : entier(k.nb_clients_actifs),
+          progres: k.pct_clients_actifs, sous: k.pct_clients_actifs == null ? 'au moins une facture de vente' : `${pct(k.pct_clients_actifs)} des comptes clients`,
+          aide: <Aide titre="Clients actifs" quoi="Clients qui ont acheté sur la période, rapportés à tous vos comptes clients Sage."
+            formule="Clients distincts ayant au moins une facture de vente de la période ÷ comptes clients de Sage (mis en sommeil compris) × 100."
+            utilite="Voir quelle part de votre fichier clients achète réellement ; les clients qui n'achètent plus sont signalés en haut de page." /> },
+        { nom: 'Panier moyen', aide: aidePanier('vente'), v: pm?.panier_moyen == null ? 'N/A' : `${entier(Math.round(pm.panier_moyen))} MAD`,
           sous: pm?.evolution_pct == null ? 'CA HT ÷ factures' : (
             <span className={pm.evolution_pct < 0 ? 'mauvais fort' : 'bon fort'} title={`${annees(t.historique[0].du, t.historique[0].au)} : ${entier(Math.round(pm.panier_moyen_n1))} MAD sur ${entier(pm.factures_n1)} factures`}>
               {pm.evolution_pct < 0 ? '▼' : '▲'} {pct(pm.evolution_pct, true)} vs {annees(t.historique[0].du, t.historique[0].au)}
             </span>
           ) },
-        { nom: 'Total achats', v: court(k.total_achats) },
-        { nom: 'Valeur du stock', v: court(k.valeur_stock) },
+        { nom: 'Total achats', v: court(k.total_achats),
+          aide: <Aide titre="Total achats" quoi="Montant HT des factures de vos fournisseurs sur la période."
+            formule="Σ HT net des factures d'achat (factures et factures comptabilisées) de la période, avoirs fournisseurs déduits."
+            utilite="Suivre les dépenses d'approvisionnement et les comparer au chiffre d'affaires." /> },
+        { nom: 'Valeur du stock', v: court(k.valeur_stock),
+          aide: <Aide titre="Valeur du stock" quoi="Valeur de la marchandise en stock aujourd'hui, tous dépôts confondus (la période choisie n'y change rien)."
+            formule="Σ du montant de stock Sage (AS_MontSto) de chaque article dans chaque dépôt, à la dernière mise à jour des données."
+            utilite="Connaître l'argent immobilisé en stock ; à croiser avec le rapport Produits dormants." /> },
         { nom: 'Dettes fournisseurs', v: court(k.dettes_fournisseurs),
-          progres: k.pct_limite_dettes, sous: k.pct_limite_dettes == null ? undefined : `${pct(k.pct_limite_dettes)} de la limite 20 MMAD` },
+          progres: k.pct_limite_dettes, sous: k.pct_limite_dettes == null ? undefined : `${pct(k.pct_limite_dettes)} de la limite 20 MMAD`,
+          aide: <Aide titre="Dettes fournisseurs" quoi="Montant TTC que vous devez encore à vos fournisseurs, toutes dates confondues."
+            formule="Σ (TTC − montant réglé) des factures d'achat non soldées, sur tout l'historique. Barre : dettes ÷ limite de 20 MMAD."
+            utilite="Anticiper les paiements à venir et la trésorerie nécessaire." /> },
       ]} />
 
       <div className="grille">
         <Suspense fallback={<Carte titre="Progression du CA HT">{ATTENTE}</Carte>}>
-          <ProgressionCA ventes={ventes} objectif={du.slice(0, 4) === au.slice(0, 4) ? OBJECTIF_CA : null} p={p} du={du} au={au} client={s.client} />
+          <ProgressionCA ventes={ventes} objectif={du.slice(0, 4) === au.slice(0, 4) ? k.objectif_ca ?? null : null} p={p} du={du} au={au} client={s.client} />
         </Suspense>
         <Suspense fallback={<Carte titre="Classements">{ATTENTE}</Carte>}>
           <Classements analytique={analytique} plus={plus} p={p} />

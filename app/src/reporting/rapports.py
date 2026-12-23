@@ -28,28 +28,54 @@ class Rapport:
     totaux: dict = field(default_factory=dict)       # ligne « Total » : {"nombre": n, "<colonne>": total}
     repartition: list = field(default_factory=list)  # données du graphique : [{"libelle", "valeur", "nombre"}]
     options: dict = field(default_factory=dict)      # valeurs possibles des filtres (ex : dépôts et familles en stock)
+    totaux_sections: dict = field(default_factory=dict)  # {libellé de section: {colonne: total}} ; à défaut, `totaux` pour la 1re
 
     @property
     def nb_lignes(self) -> int:
         return sum(len(df) for _, df in self.sections)
 
+    def _sections_avec_total(self) -> list:
+        """Sections des exports PDF / Excel, terminées par une ligne « Total » (1re colonne) portant les totaux
+        des colonnes connues ; une section sans total à afficher reste telle quelle. Les sections ne sont pas
+        modifiées (le rapport est mis en cache par l'API)."""
+        sections = []
+        for i, (label, df) in enumerate(self.sections):
+            t = self.totaux_sections.get(label, self.totaux if i == 0 else {})
+            t = {c: v for c, v in t.items() if c in df.columns[1:]}
+            if df.empty or not t:
+                sections.append((label, df))
+                continue
+            # Colonnes sans total en objet : la case vide (None) ne change pas le type des autres (entier → réel)
+            df = df.astype({c: object for c in df.columns if c not in t})
+            ligne = {c: (round(t[c]) if pd.api.types.is_integer_dtype(df[c]) else t[c]) if c in t else None for c in df.columns}
+            ligne[df.columns[0]] = "Total"
+            sections.append((label, pd.concat([df, pd.DataFrame([ligne], columns=df.columns)], ignore_index=True)))
+        return sections
+
     def pdf(self, derniere_maj: str = "") -> bytes:
         """Même PDF que les boutons de l'onglet ; `derniere_maj` = horodatage ISO des données du client."""
         texte = f"Derniere mise a jour: {datetime.fromisoformat(derniere_maj).strftime('%d/%m/%Y %H:%M')}" if derniere_maj else ""
+        sections = self._sections_avec_total()
         if self.pdf_par_section:
-            return export_visite_to_pdf(self.sections, self.titre, self.sous_titre, derniere_maj=texte)
-        return export_df_to_pdf(self.sections[0][1], self.titre, self.sous_titre, derniere_maj=texte)
+            return export_visite_to_pdf(sections, self.titre, self.sous_titre, derniere_maj=texte)
+        return export_df_to_pdf(sections[0][1], self.titre, self.sous_titre, derniere_maj=texte)
 
     def excel(self) -> bytes:
-        if len(self.sections) == 1 or self.nb_lignes == 0:
+        sections = self._sections_avec_total()
+        if len(sections) == 1 or self.nb_lignes == 0:
             # Plusieurs sections toutes vides : une feuille vide plutôt qu'un classeur sans feuille (invalide)
-            return export_df_to_excel(self.sections[0][1])
-        return export_sections_to_excel(self.sections)
+            return export_df_to_excel(sections[0][1])
+        return export_sections_to_excel(sections)
 
 
 def _somme(df: pd.DataFrame, colonnes) -> dict:
     """{colonne: total} des colonnes présentes."""
     return {c: float(pd.to_numeric(df[c], errors="coerce").sum()) for c in colonnes if c in df.columns}
+
+
+def _somme_nombres(df: pd.DataFrame, sauf=()) -> dict:
+    """Total de chaque colonne numérique (sauf `sauf`) : ligne Total des sections de montants et de quantités."""
+    return _somme(df, [c for c in df.select_dtypes("number").columns if c not in sauf])
 
 
 def _repartition(df: pd.DataFrame, par, valeur: str, trier: bool = True) -> list:
@@ -69,7 +95,12 @@ def evolution_pct(p1: float, p2: float) -> float:
     return (p2 - p1) / abs(p1) * 100
 
 
-_GROUP_LABELS = {"client": "Client", "region": "Région", "commercial": "Collaborateur"}
+_GROUP_LABELS = {"client": "Client", "region": "Région", "commercial": "Collaborateur", "ville": "Ville", "famille": "Famille"}
+
+
+def _filtres_ca(villes: Optional[list], familles: Optional[list]) -> str:
+    """Suite du sous-titre des rapports CA : villes et familles retenues (rien si toutes)."""
+    return "".join(f"  |  {nom} : {', '.join(v)}" for nom, v in (("Ville", villes), ("Famille", familles)) if v)
 
 
 def _sous_titre_genere(extra: str = "") -> str:
@@ -85,21 +116,25 @@ _CA_RENAME = {
     "client":     {"do_tiers": "Code Client", "ct_intitule": "Nom Client"},
     "region":     {"ct_coderegion": "Région"},
     "commercial": {"co_no": "Code Collab.", "co_fullname": "Collaborateur"},
+    "ville":      {"ct_ville": "Ville"},
+    "famille":    {"fa_intitule": "Famille"},
 }
 
 
-def rapport_ca(rows: list, group_by: str, date_from: str, date_to: str) -> Rapport:
-    """CA HT groupé par client, région ou commercial."""
+def rapport_ca(rows: list, group_by: str, date_from: str, date_to: str,
+               villes: Optional[list] = None, familles: Optional[list] = None) -> Rapport:
+    """CA HT groupé par client, région, commercial, ville ou famille (ville / famille : CA des lignes)."""
     df = pd.DataFrame(rows)
     rename_map = {**_CA_RENAME[group_by], **_CA_RATIO_COLS}
     df = df.rename(columns={k: v for k, v in rename_map.items() if k in df.columns})
-    totaux = {"nombre": len(df), **_somme(df, ["CA HT", "Nb Factures"])}
+    # Par famille, une facture compte dans chacune de ses familles : le nombre de factures ne s'additionne pas
+    totaux = {"nombre": len(df), **_somme(df, ["CA HT"] if group_by == "famille" else ["CA HT", "Nb Factures"])}
     if totaux.get("Nb Factures"):
         totaux["Moyenne / Facture"] = totaux["CA HT"] / totaux["Nb Factures"]
     return Rapport(
         nom="chiffre_affaire",
         titre=f"Rapport CA par {_GROUP_LABELS[group_by]}",
-        sous_titre=f"Période : {date_from} au {date_to}",
+        sous_titre=f"Période : {date_from} au {date_to}{_filtres_ca(villes, familles)}",
         sections=[("Chiffre d'Affaire", df)],
         totaux=totaux,
     )
@@ -112,15 +147,20 @@ _CMP_JOIN = {
     "client":     (["do_tiers"], {"do_tiers": "Code", "ct_intitule": "Nom"}),
     "region":     (["ct_coderegion"], {"ct_coderegion": "Région"}),
     "commercial": (["co_no"], {"co_no": "Code", "co_fullname": "Collaborateur"}),
+    "ville":      (["ct_ville"], {"ct_ville": "Ville"}),
+    "famille":    (["fa_intitule"], {"fa_intitule": "Famille"}),
 }
 _CMP_ORDER = {
     "client":     ["Code", "Nom Client", "CA Période 1", "CA Période 2", "Ecart (MAD)", "Evolution (%)"],
     "commercial": ["Code", "Nom Collaborateur", "CA Période 1", "CA Période 2", "Ecart (MAD)", "Evolution (%)"],
     "region":     ["Région", "CA Période 1", "CA Période 2", "Ecart (MAD)", "Evolution (%)"],
+    "ville":      ["Ville", "CA Période 1", "CA Période 2", "Ecart (MAD)", "Evolution (%)"],
+    "famille":    ["Famille", "CA Période 1", "CA Période 2", "Ecart (MAD)", "Evolution (%)"],
 }
 
 
-def rapport_comparaison_ca(rows_p1: list, rows_p2: list, group_by: str, periode_1: tuple, periode_2: tuple) -> Rapport:
+def rapport_comparaison_ca(rows_p1: list, rows_p2: list, group_by: str, periode_1: tuple, periode_2: tuple,
+                           villes: Optional[list] = None, familles: Optional[list] = None) -> Rapport:
     """CA HT de la période 1 (référence) face à la période 2, avec écart et évolution."""
     df1, df2 = pd.DataFrame(rows_p1), pd.DataFrame(rows_p2)
     join_keys, col_name_mapping = _CMP_JOIN[group_by]
@@ -165,7 +205,7 @@ def rapport_comparaison_ca(rows_p1: list, rows_p2: list, group_by: str, periode_
         titre=f"Comparaison CA par {_GROUP_LABELS[group_by]}",
         sous_titre=(
             f"Période 1 : {periode_1[0]} au {periode_1[1]}  |  "
-            f"Période 2 : {periode_2[0]} au {periode_2[1]}"
+            f"Période 2 : {periode_2[0]} au {periode_2[1]}{_filtres_ca(villes, familles)}"
         ),
         sections=[("Comparaison CA", df_show)],
         totaux={"nombre": len(df_show), "CA Période 1": p1, "CA Période 2": p2,
@@ -301,7 +341,7 @@ def rapport_valeur_stock(rows: list, depots: Optional[list] = None, familles: Op
 # ---------------------------------------------------------------------------
 _VISITE_SECTIONS = {
     "bc_en_cours":          "1-BCs en cours",
-    "factures_non_reglees": "2-Factures impayées",
+    "factures_non_reglees": "2-Factures non réglées",
     "articles_par_mois":    "3-Articles par mois",
     "familles_actives":     "4-Familles actives",
     "familles_dormantes":   "5-Familles dormantes",
@@ -325,6 +365,8 @@ def rapport_visite_client(data: dict, code_client: str, nom_client: str) -> Rapp
         pdf_par_section=True,
         totaux={"BC en cours": len(sections[0][1]), "Factures non réglées": len(factures),
                 **_somme(factures, ["Reste à Payer"])},
+        # Sections 1 à 6 : total des montants et quantités ; la 7 (une ligne par année) n'en a pas
+        totaux_sections={label: _somme_nombres(df) for label, df in sections[:6]},
     )
 
 
@@ -413,15 +455,14 @@ def rapport_peremption(rows: list, expiry_days: int) -> Rapport:
 def rapport_consommation(data: dict) -> Rapport:
     """Consommation des 6 derniers mois : récapitulatif par famille + détail par article."""
     par_famille = pd.DataFrame(data.get("par_famille") or [])
+    sections = [("Recap par Famille", par_famille), ("Detail par Article", pd.DataFrame(data.get("par_article") or []))]
     return Rapport(
         nom="consommation",
         titre="Rapport Consommation par Produit",
         sous_titre=f"6 derniers mois — Généré le {date.today().isoformat()}",
-        sections=[
-            ("Recap par Famille", par_famille),
-            ("Detail par Article", pd.DataFrame(data.get("par_article") or [])),
-        ],
+        sections=sections,
         pdf_par_section=True,
         totaux={"familles": len(par_famille), "articles": len(data.get("par_article") or []),
                 **_somme(par_famille, ["Qté Totale Consommée"])},
+        totaux_sections={label: _somme_nombres(df) for label, df in sections},
     )

@@ -121,6 +121,11 @@ def get_rapport_ca(req: RapportCARequest) -> RapportResponse:
     return rapport_ca_uc.execute(req)
 
 
+def get_options_ca(client_schema: str) -> dict:
+    """Valeurs des filtres ville / famille des rapports CA."""
+    return rapport_ca_uc.options(client_schema)
+
+
 def get_top_clients(req: TopClientsRequest) -> RapportResponse:
     """Top N clients par CA sur la période."""
     logger.info("[BI] top-clients | schema=%s | limit=%s", req.client_schema, req.limit)

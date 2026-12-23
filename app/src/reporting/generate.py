@@ -47,7 +47,7 @@ logger = logging.getLogger("reporting.generate")
 
 AUTH_JSON_PATH = os.path.join(os.path.dirname(PROJECT_ROOT), "data_Client", "reference", "auth.json")
 
-GROUP_BY = ("client", "region", "commercial")
+GROUP_BY = ("client", "region", "commercial", "ville", "famille")
 
 # Périodes relatives (calculées le jour de la génération) — utilisables dans config/rapports_config.py
 PERIODES = {
@@ -114,14 +114,21 @@ def _donnees(response) -> list:
 # co_no : commerciaux à garder (F_DOCENTETE.co_no, vide = tous) — imposé par l'API pour un
 # collaborateur ; ignoré par les rapports de stock, réservés au directeur.
 # ---------------------------------------------------------------------------
+def _villes_familles(f: dict) -> dict:
+    """Filtres ville / famille des rapports CA : listes (vide = toutes)."""
+    return {"villes": _liste(f, "villes") or [], "familles": _liste(f, "familles") or []}
+
+
 def _chiffre_affaire(schema: str, f: dict, co_no: list):
     group_by = _choix(f, "group_by", GROUP_BY, "client")
     debut, fin = _dates(f) or _periode_nommee(f)
+    vf = _villes_familles(f)
     req = RapportCARequest(client_schema=schema, group_by=group_by, date_from=debut.isoformat(), date_to=fin.isoformat(),
-                           co_no=co_no)
+                           co_no=co_no, **vf)
     rows = _donnees(bi_service.get_rapport_ca(req))
-    return (rapports.rapport_ca(rows, group_by, debut.isoformat(), fin.isoformat()),
-            {**f, "group_by": group_by, "date_from": debut.isoformat(), "date_to": fin.isoformat()})
+    rapport = rapports.rapport_ca(rows, group_by, debut.isoformat(), fin.isoformat(), **vf)
+    rapport.options = bi_service.get_options_ca(schema)
+    return rapport, {**f, "group_by": group_by, "date_from": debut.isoformat(), "date_to": fin.isoformat()}
 
 
 def _comparaison_ca(schema: str, f: dict, co_no: list):
@@ -130,13 +137,16 @@ def _comparaison_ca(schema: str, f: dict, co_no: list):
     p1 = _dates(f, "_1") or (_un_an_avant(p2[0]), _un_an_avant(p2[1]))
     p1, p2 = tuple(d.isoformat() for d in p1), tuple(d.isoformat() for d in p2)
 
+    vf = _villes_familles(f)
+
     def _ca(periode):
         req = RapportCARequest(client_schema=schema, group_by=group_by, date_from=periode[0], date_to=periode[1],
-                               co_no=co_no)
+                               co_no=co_no, **vf)
         return _donnees(bi_service.get_rapport_ca(req))
 
-    return (rapports.rapport_comparaison_ca(_ca(p1), _ca(p2), group_by, p1, p2),
-            {**f, "group_by": group_by, "date_from_1": p1[0], "date_to_1": p1[1], "date_from_2": p2[0], "date_to_2": p2[1]})
+    rapport = rapports.rapport_comparaison_ca(_ca(p1), _ca(p2), group_by, p1, p2, **vf)
+    rapport.options = bi_service.get_options_ca(schema)
+    return rapport, {**f, "group_by": group_by, "date_from_1": p1[0], "date_to_1": p1[1], "date_from_2": p2[0], "date_to_2": p2[1]}
 
 
 def _balance(schema: str, f: dict, co_no: list):
@@ -192,8 +202,9 @@ def _consommation(schema: str, f: dict, co_no: list):
 
 # nom du rapport → (générateur, filtres acceptés)
 RAPPORTS = {
-    "chiffre_affaire":   (_chiffre_affaire, {"group_by", "periode", "date_from", "date_to"}),
-    "comparaison_ca":    (_comparaison_ca, {"group_by", "periode", "date_from_1", "date_to_1", "date_from_2", "date_to_2"}),
+    "chiffre_affaire":   (_chiffre_affaire, {"group_by", "periode", "date_from", "date_to", "villes", "familles"}),
+    "comparaison_ca":    (_comparaison_ca, {"group_by", "periode", "date_from_1", "date_to_1", "date_from_2", "date_to_2",
+                                            "villes", "familles"}),
     "balance":           (_balance, {"commercial"}),
     "balance_agee":      (_balance_agee, {"commercial"}),
     "valeur_stock":      (_valeur_stock, {"depots", "familles", "articles"}),

@@ -30,6 +30,12 @@ class PgBIDashboardRepository(BaseBIRepository):
         data, _ = execute_query(self._build_stock_query, req, schema)
         return data
 
+    def fetch_nb_clients(self, req) -> int:
+        """Nombre de comptes clients (F_COMPTET, ct_type 0), mis en sommeil compris."""
+        schema = validate_schema(req.client_schema)
+        data, _ = execute_query(lambda _req, s: (f"SELECT COUNT(*) FROM {s}.f_comptet WHERE ct_type = 0", [], ["nb"]), req, schema)
+        return int(data[0]["nb"]) if data else 0
+
     def _build_docentete_query(self, req, schema: str) -> Tuple[str, List[Any], List[str]]:
         params: list = []
 

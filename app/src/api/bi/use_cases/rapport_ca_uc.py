@@ -12,21 +12,23 @@ import polars as pl
 from api.bi.schemas import RapportCARequest, RapportResponse
 from api.bi.repositories.factory_repo import get_bi_repo
 from api.bi.repositories.archive_repo.base_bi_archive import safe_float_col
-from api.bi.business_logic.rapport_calculations import (
-    group_ca_par_mois,
-    group_ca_par_client,
-    group_ca_par_commercial,
-    group_ca_par_region,
-)
+from api.bi.business_logic.rapport_calculations import group_ca
 
 logger = logging.getLogger("api.bi.use_cases.rapport_ca")
+
+
+def options(client_schema: str) -> dict:
+    """Villes et familles proposées par les filtres des rapports CA (PostgreSQL)."""
+    return get_bi_repo("rapport_ca", "db_latest").fetch_options(RapportCARequest(client_schema=client_schema))
 
 
 def execute(req: RapportCARequest) -> RapportResponse:
     repo = get_bi_repo("rapport_ca", req.source_type)
 
+    # Ville et famille : CA des lignes de factures (dl_montanthtnet), seul niveau où la famille existe
+    lignes = req.group_by in ("ville", "famille") or bool(req.villes or req.familles)
     try:
-        rows = repo.fetch(req)
+        rows = repo.fetch_lignes(req) if lignes else repo.fetch(req)
     except FileNotFoundError as exc:
         raise exc
     except Exception as exc:
@@ -50,15 +52,7 @@ def execute(req: RapportCARequest) -> RapportResponse:
         safe_float_col(df, "do_totalht").alias("do_totalht_f")
     )
 
-    # ── Groupement ───────────────────────────────────────────────────────────
-    if req.group_by == "client":
-        data = group_ca_par_client(df)
-    elif req.group_by == "commercial":
-        data = group_ca_par_commercial(df)
-    elif req.group_by == "region":
-        data = group_ca_par_region(df)
-    else:
-        data = group_ca_par_mois(df)
+    data = group_ca(df, req.group_by)
 
     return RapportResponse(
         endpoint="/api/bi/rapport/ca",

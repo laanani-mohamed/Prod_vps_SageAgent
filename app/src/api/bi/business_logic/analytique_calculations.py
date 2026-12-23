@@ -129,13 +129,16 @@ def calc_taux_impayes(df_fac: pl.DataFrame) -> tuple[int, int, float]:
 
 def calc_taux_retour(df_br: pl.DataFrame, df_fac: pl.DataFrame) -> tuple[int, int, float]:
     """
-    Calcule le taux de retour : nb BR / nb Factures.
-    Retourne (nb_bon_retour, nb_fac, taux_retour_pct).
+    Taux de retour = (bons de retour + factures de retour) ÷ toutes les factures de vente de la période × 100.
+    Facture de retour = facture de vente (6, 7) à HT négatif : l'export Sage n'a pas DO_Provenance,
+    les avoirs commerciaux y sont donc comptés aussi (décision utilisateur du 2026-12-23).
+    Les bons d'avoir financier (type 5) ne sont pas comptés : ce ne sont pas des retours de marchandise.
+    Retourne (nb_bon_retour, nb_facture_retour, taux_retour_pct).
     """
     nb_br = len(df_br)
-    nb_fac = len(df_fac)
-    taux = round(nb_br / nb_fac * 100, 1) if nb_fac > 0 else 0.0
-    return nb_br, nb_fac, taux
+    nb_fr = df_fac.filter(pl.col("do_totalht_f") < 0).height
+    taux = round((nb_br + nb_fr) / len(df_fac) * 100, 1) if len(df_fac) > 0 else 0.0
+    return nb_br, nb_fr, taux
 
 
 def calc_taux_conversion(df_devis: pl.DataFrame, df_fac: pl.DataFrame) -> tuple[int, int, float]:

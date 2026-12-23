@@ -14,11 +14,11 @@ from api.bi.schemas import ObjectifsResponse, ObjectifItem
 from api.bi.repositories.pg_repo.bi_dashboard_repo import PgBIDashboardRepository
 from api.bi.business_logic.kpi_calculations import prepare_docentete, _jour
 from api.bi.repositories.archive_repo.base_bi_archive import safe_float_col
+from config.objectifs_config import objectif_ca
 
 logger = logging.getLogger("api.bi.use_cases.objectifs")
 
-# Constantes métier
-OBJECTIF_CA    = 10_000_000.0   # MAD
+# Constantes métier (objectif de CA : par client, config/objectifs_config.py)
 LIMITE_ENCOURS = 30_000_000.0  # MAD
 LIMITE_DETTES  = 20_000_000.0  # MAD (dettes fournisseurs, tableau de bord)
 SEUIL_CA_WARN  = 60.0          # % → alerte si CA < 60 % de l'objectif
@@ -83,7 +83,8 @@ def execute(client_schema: str) -> ObjectifsResponse:
         logger.warning("[BI/objectifs] Erreur chargement données : %s", exc)
 
     # ── Évaluation des statuts ──────────────────────────────────────────────
-    pct_ca  = round(ca_mois / OBJECTIF_CA * 100, 1)    if OBJECTIF_CA   > 0 else 0.0
+    objectif = objectif_ca(client_schema)
+    pct_ca  = round(ca_mois / objectif * 100, 1)       if objectif      > 0 else 0.0
     pct_enc = round(encours / LIMITE_ENCOURS * 100, 1)  if LIMITE_ENCOURS > 0 else 0.0
 
     statut_ca  = "ok" if pct_ca  >= SEUIL_CA_WARN  else ("warning" if pct_ca  > 40.0 else "danger")
@@ -95,7 +96,7 @@ def execute(client_schema: str) -> ObjectifsResponse:
     objectifs = [
         ObjectifItem(
             axe="Performance Commerciale",
-            objectif=f"CA annuel ≥ {to_m_str(OBJECTIF_CA)}",
+            objectif=f"CA annuel ≥ {to_m_str(objectif)}",
             realise=to_m_str(ca_mois),
             pct_atteinte=pct_ca,
             seuil_alerte="Critique si ≤ 40 %, Alerte si < 60 %",

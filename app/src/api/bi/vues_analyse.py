@@ -28,8 +28,8 @@ from api.bi.business_logic.stats_tiers_calculations import un_an_avant
 from api.bi.repositories.pg_repo.sql_helpers import validate_schema, montant_ht
 from api.common.cache import memo
 from api.db import get_db_connection
+from config.objectifs_config import objectif_ca
 
-OBJECTIF_CA = 10_000_000.0          # même objectif annuel que objectifs_uc.OBJECTIF_CA
 SEUIL_IMPAYE = 1.0                  # MAD : reste dû au-delà duquel une facture est impayée (taux d'impayés)
 JOURS_IMPAYE = 90                   # balance âgée : tranche « +90 j »
 JOURS_INACTIF = 90                  # client qui n'achète plus : aucune facture depuis 90 jours…
@@ -178,10 +178,11 @@ def tdb_plus(schema: str, f: dict, co_no: list) -> dict:
     fin_annee = date(d_au.year, 12, 31)
     meme_annee = d_du.year == d_au.year
     restants = (fin_annee - d_au).days
+    objectif = objectif_ca(schema)   # objectif annuel du client (config/objectifs_config.py)
     rythme = {"jours_ecoules": jours, "jours_restants": restants if meme_annee else None,
               "actuel": _r(ca / jours) if jours > 0 else None,
-              "requis": _r(max(OBJECTIF_CA - ca, 0.0) / restants) if meme_annee and restants > 0 else None,
-              "objectif": OBJECTIF_CA if meme_annee else None}
+              "requis": _r(max(objectif - ca, 0.0) / restants) if meme_annee and restants > 0 else None,
+              "objectif": objectif if meme_annee else None}
 
     # Alerte 1 : clients avec un reste dû sur des factures de plus de 90 jours (à aujourd'hui, comme la balance âgée)
     limite = pd.Timestamp(date.today() - timedelta(days=JOURS_IMPAYE))

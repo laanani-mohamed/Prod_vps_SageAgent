@@ -29,7 +29,7 @@ def execute(req: RapportConsommationRequest) -> RapportResponse:
     req.date_from = req.date_from or date(y6, m6, 1).isoformat()
 
     rows = repo.fetch(req)
-    par_famille, par_article = _pivot_consommation(rows)
+    par_famille, par_article = _pivot_consommation(rows, repo.fetch_quantites(req) if rows else [])
 
     return RapportResponse(
         endpoint="/api/bi/rapport/consommation",
@@ -40,14 +40,15 @@ def execute(req: RapportConsommationRequest) -> RapportResponse:
     )
 
 
-def _pivot_consommation(rows: list) -> tuple:
+def _pivot_consommation(rows: list, quantites: list = ()) -> tuple:
     """
     Pivot articles × mois glissants (Mois en cours, M1..M6) avec Total Consommation
     (somme des 7 colonnes mois) et Moyenne / Mois (6 mois complets ÷ 6, mois en cours
     exclu), plus récapitulatif
     par famille (quantité totale sur la fenêtre). Seules les lignes dont le total
     est non nul sont gardées. Même logique de bucket que _articles_pivot
-    (rapport_visite_uc.py).
+    (rapport_visite_uc.py). `quantites` ([{ar_ref, qte_stock, qte_commandee}]) ajoute à chaque
+    article sa Qté Actuelle (stock tous dépôts) et sa Qté Commandée (BC et préparations de livraison clients non livrés).
     """
     if not rows:
         return [], []
@@ -90,6 +91,8 @@ def _pivot_consommation(rows: list) -> tuple:
         # Moyenne sur les 6 mois complets : le mois en cours (incomplet) est exclu
         .with_columns((pl.sum_horizontal(mois_complets) / len(mois_complets)).alias("Moyenne / Mois"))
         .filter(pl.col("Total Consommation").round(3) != 0)
+        .join(_quantites(quantites), on="ar_ref", how="left")
+        .with_columns(pl.col("Qté Actuelle", "Qté Commandée").fill_null(0.0))
         .rename({
             "fa_intitule": "Famille", "ar_ref": "Réf. Article", "ar_design": "Article",
             "mois_en_cours": "Mois en cours",
@@ -112,3 +115,14 @@ def _pivot_consommation(rows: list) -> tuple:
     )
 
     return par_famille, par_article
+
+
+def _quantites(quantites: list) -> pl.DataFrame:
+    """Qté Actuelle et Qté Commandée par ar_ref (réels)."""
+    schema = {"ar_ref": pl.Utf8, "Qté Actuelle": pl.Float64, "Qté Commandée": pl.Float64}
+    if not quantites:
+        return pl.DataFrame(schema=schema)
+    return pl.DataFrame(
+        [(q["ar_ref"], float(q["qte_stock"] or 0), float(q["qte_commandee"] or 0)) for q in quantites],
+        schema=schema, orient="row",
+    )

@@ -23,7 +23,11 @@ const CLES: Record<string, string[]> = {
   produits_dormants: ['mois'],
   lots_peremption: ['jours'],
 }
-const LISTES: Record<string, string> = { depot: 'depots', famille: 'familles', article: 'articles' }
+const LISTES: Record<string, Record<string, string>> = {
+  valeur_stock: { depot: 'depots', famille: 'familles', article: 'articles' },
+  chiffre_affaire: { ville: 'villes', famille: 'familles' },
+  comparaison_ca: { ville: 'villes', famille: 'familles' },
+}
 
 /** Filtres et commercial (co_no, directeur) du rapport `nom` lus dans l'URL. */
 export function filtresRapport(nom: string, p: Params) {
@@ -32,9 +36,8 @@ export function filtresRapport(nom: string, p: Params) {
     const v = lire(p, cle)
     if (v) filtres[cle] = cle === 'mois' || cle === 'jours' ? Number(v) : v
   }
-  if (nom === 'valeur_stock') {
-    for (const [cle, filtre] of Object.entries(LISTES)) if (lire(p, cle)) filtres[filtre] = [lire(p, cle)]
-  }
+  // Un choix unique dans l'écran → liste d'une valeur pour l'API
+  for (const [cle, filtre] of Object.entries(LISTES[nom] ?? {})) if (lire(p, cle)) filtres[filtre] = [lire(p, cle)]
   const commercial = lire(p, 'commercial')
   return { filtres, coNo: commercial ? [Number(commercial)] : [] }
 }

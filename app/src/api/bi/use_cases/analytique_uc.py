@@ -101,10 +101,11 @@ def execute(client_schema: str, date_from: str, date_to: str, co_no: list = None
             result.taux_impayes         = taux_impayes
 
             # Taux de retour
-            nb_br, nb_fac, taux_retour = calc_taux_retour(df_br, df_fac)
-            result.nb_bon_retour = nb_br
-            result.nb_fac        = nb_fac
-            result.taux_retour   = taux_retour
+            nb_br, nb_fr, taux_retour = calc_taux_retour(df_br, df_fac)
+            result.nb_bon_retour     = nb_br
+            result.nb_facture_retour = nb_fr
+            result.nb_fac            = len(df_fac)   # toutes les factures de la période (taux de retour, conversion devis)
+            result.taux_retour       = taux_retour
 
             # Taux de conversion Devis → Facture
             df_devis = df_ytd.filter((pl.col("do_domaine") == 0) & (pl.col("do_type") == 0))

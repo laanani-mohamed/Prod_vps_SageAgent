@@ -19,8 +19,8 @@ type Donnees = {
 const TAILLE = 50
 const TRANCHES = ['0-60j', '60-90j', '90-120j', '+120j']
 const COULEURS_TRANCHES = ['#9ed8db', '#467599', '#1d3354', '#d64045'] // palette du rapport 9
-const GROUPES: [string, string][] = [['client', 'Client'], ['region', 'Région'], ['commercial', 'Collaborateur']]
-const NOMBRE_DE: Record<string, string> = { client: 'clients', region: 'régions', commercial: 'collaborateurs' }
+const GROUPES: [string, string][] = [['client', 'Client'], ['region', 'Région'], ['ville', 'Ville'], ['famille', 'Famille'], ['commercial', 'Collaborateur']]
+const NOMBRE_DE: Record<string, string> = { client: 'clients', region: 'régions', ville: 'villes', famille: 'familles', commercial: 'collaborateurs' }
 
 /** Valeur de la colonne `nom` d'une ligne de section. */
 const val = (s: Section, ligne: any[], nom: string) => ligne[s.colonnes.indexOf(nom)]
@@ -36,7 +36,10 @@ function TableauSection({ s, p, chemin, cle, totaux, libelleTotal }: {
   const colonnes: Colonne[] = s.colonnes.map((c, j) => ({ nom: c, droite: nombre[j] }))
   const lignes: Ligne[] = s.lignes.slice((page - 1) * TAILLE, page * TAILLE).map((l) => ({ cellules: l.map(fmt) }))
   if (totaux && s.lignes.length) {
-    lignes.unshift({ total: true, cellules: s.colonnes.map((c, j) => (j === 0 ? 'Total' : j === 1 && libelleTotal ? libelleTotal : c in totaux ? fmt(totaux[c], j) : '')) })
+    // Libellé (« 20 familles ») en 2e colonne si elle n'a pas de total (Nom client…), sinon à côté de « Total » (Région, Ville, Famille)
+    const aCote = libelleTotal && s.colonnes[1] in totaux
+    lignes.unshift({ total: true, cellules: s.colonnes.map((c, j) => (
+      j === 0 ? (aCote ? `Total · ${libelleTotal}` : 'Total') : c in totaux ? fmt(totaux[c], j) : j === 1 && libelleTotal ? libelleTotal : '')) })
   }
   return (
     <>
@@ -54,8 +57,11 @@ function kpis(nom: string, d: Donnees): Kpi[] {
       return [
         { nom: `Nombre de ${NOMBRE_DE[d.filtres.group_by]}`, v: entier(t.nombre) },
         { nom: 'CA HT total', v: court(t['CA HT']), sous: `${mad(t['CA HT'])} MAD` },
-        { nom: 'Nombre de factures', v: entier(t['Nb Factures']) },
-        { nom: 'Moyenne / facture', v: mad(t['Moyenne / Facture']), sous: 'MAD HT' },
+        // Par famille, une facture compte dans chacune de ses familles : pas de total de factures (API)
+        ...(t['Nb Factures'] == null ? [] : [
+          { nom: 'Nombre de factures', v: entier(t['Nb Factures']) },
+          { nom: 'Moyenne / facture', v: mad(t['Moyenne / Facture']), sous: 'MAD HT' },
+        ]),
       ]
     case 'comparaison_ca':
       return [
@@ -145,6 +151,12 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
     if (i >= 0) { sec.colonnes.splice(i, 1); sec.lignes.forEach((l) => l.splice(i, 1)) }
   }
 
+  // Filtres ville et famille des rapports CA (valeurs proposées par l'API : villes des clients, familles d'articles)
+  const choix = (x: string[] = []): [string, string][] => [['', 'Toutes'], ...x.map((v): [string, string] => [v, v])]
+  const champsVilleFamille = <>
+    <Champ label="Ville" name="ville" defaut={lire(p, 'ville')} options={choix(d?.options.villes)} />
+    <Champ label="Famille" name="famille" defaut={lire(p, 'famille')} options={choix(d?.options.familles)} />
+  </>
   const champCommercial = parCommercial && (
     <Champ label="Commercial" name="commercial" defaut={lire(p, 'commercial')} options={optionsCommerciaux(collaborateurs)} />
   )
@@ -153,6 +165,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
       <Champ label="Grouper par" name="group_by" defaut={f.group_by} options={groupes} />
       <Champ label="Date début" name="date_from" type="date" defaut={f.date_from} />
       <Champ label="Date fin" name="date_to" type="date" defaut={f.date_to} />
+      {champsVilleFamille}
       {champCommercial}
     </>,
     comparaison_ca: <>
@@ -161,6 +174,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
       <Champ label="Début P2 (comparée)" name="date_from_2" type="date" defaut={f.date_from_2} />
       <Champ label="Fin P2" name="date_to_2" type="date" defaut={f.date_to_2} />
       <Champ label="Grouper par" name="group_by" defaut={f.group_by} options={groupes} />
+      {champsVilleFamille}
       {champCommercial}
     </>,
     balance: champCommercial, balance_agee: champCommercial,

@@ -7,6 +7,7 @@ mise à jour lue en session) et la génération planifiée (reporting/generate.p
 import io
 import pandas as pd
 from fpdf import FPDF
+from openpyxl.styles import Font
 import datetime
 
 
@@ -30,6 +31,9 @@ def _write_sheet(writer, df: pd.DataFrame, sheet_name: str) -> None:
         if pd.api.types.is_float_dtype(df_export[col_name]) or pd.api.types.is_integer_dtype(df_export[col_name]):
             for row_idx in range(2, len(df_export) + 2):
                 ws.cell(row=row_idx, column=col_idx).number_format = '#,##0.00'
+    if _est_total(df_export, len(df_export) - 1):
+        for cell in ws[len(df_export) + 1]:
+            cell.font = Font(bold=True)
 
 
 def export_df_to_excel(df: pd.DataFrame) -> bytes:
@@ -48,6 +52,11 @@ def export_sections_to_excel(sections: list) -> bytes:
             if df is not None and not df.empty:
                 _write_sheet(writer, df, label[:31])
     return output.getvalue()
+
+
+def _est_total(df: pd.DataFrame, position: int) -> bool:
+    """Dernière ligne « Total » ajoutée par reporting/rapports.py (Rapport._sections_avec_total) : mise en gras."""
+    return position == len(df) - 1 and position >= 0 and df.iloc[position, 0] == "Total"
 
 
 def _safe_pdf_text(value) -> str:
@@ -138,6 +147,7 @@ def export_df_to_pdf(df: pd.DataFrame, title: str, subtitle: str = "", recap_row
         pdf.set_font("Arial", size=7)
         premiere_ligne_recap = len(df) - recap_rows
         for position, (_, row) in enumerate(df.iterrows()):
+            pdf.set_font("Arial", style='B' if _est_total(df, position) else '', size=7)
             sans_bordure_jusqua = 0
             if position >= premiere_ligne_recap:
                 sans_bordure_jusqua = next(
@@ -212,7 +222,7 @@ def export_visite_to_pdf(sections: list, title: str, subtitle: str = "", dernier
 
         # Data rows
         pdf.set_font("Arial", size=7)
-        for _, row in df.iterrows():
+        for position, (_, row) in enumerate(df.iterrows()):
             # Page break check per row
             if pdf.get_y() > pdf.h - 20:
                 pdf.add_page()
@@ -224,6 +234,7 @@ def export_visite_to_pdf(sections: list, title: str, subtitle: str = "", dernier
                 pdf.ln()
                 pdf.set_font("Arial", size=7)
 
+            pdf.set_font("Arial", style='B' if _est_total(df, position) else '', size=7)
             for col_name, width, item in zip(col_names, col_widths, row):
                 formatted = _format_cell(item, col_name)
                 pdf.cell(width, 7, _safe_pdf_text(formatted)[:50].encode('latin-1', 'replace').decode('latin-1'), border=1, align='C')

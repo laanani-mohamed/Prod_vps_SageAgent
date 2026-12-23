@@ -357,7 +357,19 @@
 .bulle-aide td:first-child { border-radius: 10px 0 0 10px; width: 110px; font-variant-numeric: tabular-nums; }
 .bulle-aide td:last-child { border-radius: 0 10px 10px 0; }
 .bulle-aide tr.ici td { background: #fdf1df; font-weight: 800; }
-.carte:has(.aide-kpi[open]) { z-index: 5; position: relative; }
+/* backdrop-filter fait de chaque carte et tuile un contexte d'empilement : on remonte celle dont la bulle est ouverte */
+.carte:has(.aide-kpi[open]), .kpi:has(.aide-kpi[open]) { z-index: 5; position: relative; }
+.bulle-aide { font-size: 13px; letter-spacing: normal; text-align: left; white-space: normal; }
+.bulle-aide .formule { padding: 9px 11px; border-radius: 12px; background: var(--gris); color: var(--texte); }
+.bulle-aide .formule span { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--doux); margin-bottom: 2px; }
+/* « ? » dans le coin des tuiles du tableau de bord (anneaux, rythmes) : la bulle s'ouvre sous la tuile */
+.anneau, .rythme { position: relative; }
+.anneau:has(> .aide-kpi) { padding-right: 42px; }
+.rythme:has(> .aide-kpi) { padding-right: 38px; }
+.anneau > .aide-kpi summary, .rythme > .aide-kpi summary { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; }
+/* « ? » à côté d'un titre de carte : la bulle s'ouvre sous le titre, alignée à gauche */
+.carte-titre h2:has(.aide-kpi) { position: relative; display: flex; align-items: center; gap: 10px; }
+.carte-titre h2 .bulle-aide { left: 0; right: auto; }
 
 /* ---------- Achats : dépendance fournisseurs (Pareto et répartition) ---------- */
 .dep-grille { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }

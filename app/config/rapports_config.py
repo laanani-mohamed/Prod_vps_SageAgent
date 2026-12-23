@@ -16,14 +16,18 @@ sont alors nommés <nom>.pdf, <nom>_2.pdf, ... et le .json associé indique les 
 
 Rapports et filtres disponibles
 --------------------------------
-chiffre_affaire    group_by    "client" | "region" | "commercial"                     (défaut "client")
+chiffre_affaire    group_by    "client" | "region" | "ville" | "famille" | "commercial" (défaut "client")
                    periode     voir PÉRIODES ci-dessous                                 (défaut "annee_en_cours")
                    date_from / date_to   "AAAA-MM-JJ" — dates fixes, remplacent periode
+                   villes      liste de villes du client, en majuscules, ex : ["CASABLANCA"] (défaut : toutes)
+                   familles    liste d'intitulés de famille d'article                  (défaut : toutes)
+                   (ville, famille, villes, familles : CA des lignes de factures, F_DOCLIGNE.dl_montanthtnet)
 
 comparaison_ca     group_by    idem chiffre_affaire
                    periode     période 2 (comparée) ; la période 1 (référence) est la même
                                période un an plus tôt                                  (défaut "annee_en_cours")
                    date_from_1 / date_to_1 / date_from_2 / date_to_2   dates fixes, remplacent periode
+                   villes / familles   idem chiffre_affaire
 
 balance            commercial  code collaborateur (co_no), 0 = Non identifié          (défaut : tous)
 balance_agee       commercial  idem

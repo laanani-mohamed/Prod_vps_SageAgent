@@ -151,7 +151,7 @@ function Recouvrement({ rec, clients }: { rec: any; clients: boolean }) {
           <div className="legende-rec doux petit"><span><i style={{ background: 'var(--accent)' }} />{verbe}é {pct(taux)}</span><span><i style={{ background: ROUGE }} />reste {pct(100 - taux)}</span></div>
           <div className="minis-rec">
             <div><span className="doux">Factures non soldées</span><strong>{entier(nonSoldees)}</strong><span className="doux petit">dont {entier(rec.etat[1].nombre)} partiellement réglées</span></div>
-            <div><span className="doux">Impayés de plus de 90 jours</span><strong style={{ color: ROUGE }}>{court(plus90.montant)}</strong>
+            <div><span className="doux">Non réglées depuis plus de 90 jours</span><strong style={{ color: ROUGE }}>{court(plus90.montant)}</strong>
               <span className="doux petit">{pct(rec.reste_factures ? (plus90.montant / rec.reste_factures) * 100 : null)} du reste dû · {entier(plus90.nombre)} factures</span></div>
           </div>
         </div>

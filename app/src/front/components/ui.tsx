@@ -25,6 +25,21 @@ export function Entete({ titre, sur, sousTitre, badge, actions }: {
 
 export type Kpi = { nom: string; v: ReactNode; sous?: ReactNode; ton?: 'bon' | 'mauvais'; progres?: number | null; aide?: ReactNode }   // progres : % d'une limite (barre) ; aide : bouton « ? »
 
+/** Bouton « ? » d'un indicateur : ce qu'il mesure, sa formule et son utilité (élément <details>, sans JavaScript). */
+export function Aide({ titre, quoi, formule, utilite }: { titre: string; quoi: ReactNode; formule: ReactNode; utilite: ReactNode }) {
+  return (
+    <details className="aide-kpi">
+      <summary aria-label={`Comprendre l'indicateur ${titre}`} title="Comprendre cet indicateur">?</summary>
+      <div className="bulle-aide" role="note">
+        <strong>{titre}</strong>
+        <p>{quoi}</p>
+        <p className="formule"><span>Calcul</span>{formule}</p>
+        <p><span className="fort">À quoi ça sert : </span>{utilite}</p>
+      </div>
+    </details>
+  )
+}
+
 /** Tuiles KPI ; `accent` : bordure haute de la couleur de la page (maquettes des rapports). */
 export function Kpis({ items, accent }: { items: Kpi[]; accent?: boolean }) {
   return (

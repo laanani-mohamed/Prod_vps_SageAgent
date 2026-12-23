@@ -2,7 +2,7 @@
 api/bi/business_logic/rapport_calculations.py
 
 Logique métier pure pour les rapports BI :
-  - Rapport CA (groupé par mois, client ou commercial)
+  - Rapport CA (groupé par mois, client, commercial, région, ville ou famille)
   - Top N Clients
   - Top N Articles
 
@@ -75,48 +75,29 @@ def add_ratios_ca(result: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def group_ca_par_mois(df: pl.DataFrame) -> List[Dict[str, Any]]:
-    """Groupe le CA HT par mois (YYYY-MM) trié chronologiquement."""
-    result = df.with_columns(
-        pl.col("do_date").cast(pl.Utf8).str.slice(0, 7).alias("mois")
-    ).group_by("mois").agg(
-        pl.col("do_totalht_f").sum().alias("ca_ht"),
-        pl.col("do_piece").count().alias("nb_factures"),
-    ).sort("mois")
-    return add_ratios_ca(result).to_dicts()
+# Colonnes de regroupement du rapport CA (libellé gardé à côté du code quand il existe)
+CLES_CA = {
+    "client": ["do_tiers", "ct_intitule"],
+    "commercial": ["co_no", "co_fullname"],
+    "region": ["ct_coderegion"],
+    "ville": ["ct_ville"],
+    "famille": ["fa_intitule"],
+}
 
 
-def group_ca_par_client(df: pl.DataFrame) -> List[Dict[str, Any]]:
-    """Groupe le CA HT par client (do_tiers / ct_intitule), trié desc."""
-    grp_col = "do_tiers"
-    label_col = "ct_intitule" if "ct_intitule" in df.columns else "do_tiers"
-    result = df.group_by([grp_col, label_col]).agg(
-        pl.col("do_totalht_f").sum().alias("ca_ht"),
-        pl.col("do_piece").count().alias("nb_factures"),
-    ).sort("ca_ht", descending=True)
-    return add_ratios_ca(result).to_dicts()
-
-
-def group_ca_par_commercial(df: pl.DataFrame) -> List[Dict[str, Any]]:
-    """Groupe le CA HT par commercial (co_no + co_fullname), trié desc."""
-    group_cols = ["co_no"]
-    if "co_fullname" in df.columns:
-        group_cols.append("co_fullname")
-    result = df.group_by(group_cols).agg(
-        pl.col("do_totalht_f").sum().alias("ca_ht"),
-        pl.col("do_piece").count().alias("nb_factures"),
-    ).sort("ca_ht", descending=True)
-    return add_ratios_ca(result).to_dicts()
-
-
-def group_ca_par_region(df: pl.DataFrame) -> List[Dict[str, Any]]:
-    """Groupe le CA HT par région du client (F_COMPTET.ct_coderegion), trié desc."""
-    if "ct_coderegion" not in df.columns:
+def group_ca(df: pl.DataFrame, group_by: str) -> List[Dict[str, Any]]:
+    """CA HT et nombre de factures distinctes (une facture a plusieurs lignes) par client, commercial, région,
+    ville ou famille, du plus gros CA au plus petit ; par mois (YYYY-MM, chronologique) pour toute autre valeur."""
+    if group_by not in CLES_CA:
+        df = df.with_columns(pl.col("do_date").cast(pl.Utf8).str.slice(0, 7).alias("mois"))
+    cles = [c for c in CLES_CA.get(group_by, ["mois"]) if c in df.columns]
+    if not cles:
         return []
-    result = df.group_by("ct_coderegion").agg(
+    result = df.group_by(cles).agg(
         pl.col("do_totalht_f").sum().alias("ca_ht"),
-        pl.col("do_piece").count().alias("nb_factures"),
-    ).sort("ca_ht", descending=True)
+        pl.col("do_piece").n_unique().alias("nb_factures"),
+    )
+    result = result.sort("ca_ht", descending=True) if group_by in CLES_CA else result.sort("mois")
     return add_ratios_ca(result).to_dicts()
 
 
