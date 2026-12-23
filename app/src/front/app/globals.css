@@ -270,6 +270,20 @@ body { margin: 0; background: var(--fond); color: var(--texte); }
 .tableau tr.total td { background: var(--accent-teinte); font-weight: 700; }
 .tableau tr.actif td { background: var(--accent-teinte); }
 .tableau tr.actif td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+/* Grille (components/Grille.tsx), au principe de st.dataframe : outils, tri, largeur des colonnes, en-tête fixe */
+.grille-outils { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 10px; }
+.grille-outils input { width: min(260px, 100%); height: 32px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); font: inherit; font-size: 13px; }
+.grille-outils button { height: 32px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.grille-outils button:hover { border-color: var(--accent); color: var(--accent-fonce); }
+.grille-donnees .defile { max-height: 600px; overflow: auto; }
+.grille-donnees .tableau th { position: sticky; top: 0; z-index: 1; padding-top: 6px; background: var(--carte); box-shadow: inset 0 -1px 0 var(--bord); }
+.tableau th .tri { all: unset; box-sizing: border-box; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.tableau th.droite .tri { text-align: right; }
+.tableau th .tri:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.tableau th[aria-sort] { color: var(--texte); }
+.poignee { position: absolute; top: 0; right: 0; width: 9px; height: 100%; cursor: col-resize; touch-action: none; }
+.grille-suite { display: block; margin: 10px auto; padding: 8px 16px; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); font: inherit; font-size: 13px; cursor: pointer; }
+.poignee:hover, .poignee:focus-visible { outline: none; background: linear-gradient(var(--accent), var(--accent)) center / 2px 70% no-repeat; }
 .cliquable tbody tr { cursor: pointer; }
 .cliquable tbody tr:hover td { background: var(--gris); }
 .cliquable td:first-child a { color: inherit; font-weight: 600; text-decoration: none; }

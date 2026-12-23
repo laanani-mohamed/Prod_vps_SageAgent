@@ -1,9 +1,10 @@
 // Composants d'affichage partagés (rendus côté serveur, sans état).
 import Link from 'next/link'
-import type { CSSProperties, ReactNode } from 'react'
+import { isValidElement, type CSSProperties, type ReactNode } from 'react'
 import { court, entier, pct, surCouleur } from '../lib/format'
 import type { Params } from '../lib/params'
-import { Attente, ChampDate, CorpsCliquable, FormulaireGet } from './Interactions'
+import { Grille, type Rangee } from './Grille'
+import { Attente, ChampDate, FormulaireGet } from './Interactions'
 
 export function Entete({ titre, sur, sousTitre, badge, actions }: {
   titre: string; sur?: string; sousTitre?: ReactNode; badge?: ReactNode; actions?: ReactNode
@@ -79,34 +80,34 @@ export function Carte({ titre, note, large, span, children }: { titre?: ReactNod
 export type Colonne = { nom: string; droite?: boolean; largeur?: string }
 export type Ligne = { cellules: ReactNode[]; href?: string; actif?: boolean; total?: boolean; cle?: string }
 
-/** Tableau ; une ligne avec `href` est cliquable (lien sur la 1re cellule, clic sur toute la ligne : CorpsCliquable).
+/** Texte d'une cellule (recherche, tri, CSV de la grille) : texte des éléments, composants serveur synchrones
+ *  déroulés ; un composant client (lien…) donne le texte de ses enfants. */
+function texte(n: ReactNode): string {
+  if (n == null || typeof n === 'boolean') return ''
+  if (typeof n === 'string' || typeof n === 'number') return String(n)
+  if (Array.isArray(n)) return n.map(texte).join(' ').replace(/[ \t\n]+/g, ' ').trim()
+  if (!isValidElement<{ children?: ReactNode }>(n)) return ''
+  if (typeof n.type === 'function') {
+    try {
+      const rendu = (n.type as (p: object) => ReactNode)(n.props)
+      if (!(rendu instanceof Promise)) return texte(rendu)
+    } catch { /* composant client : appelable seulement dans le navigateur */ }
+  }
+  return texte(n.props.children)
+}
+
+/** Tableau, affiché par la grille interactive (components/Grille.tsx : recherche, tri, largeurs, CSV).
+ *  Une ligne avec `href` est cliquable (lien sur la 1re cellule, clic sur toute la ligne : CorpsCliquable).
  *  Liens en prefetch={false} (ici, menu, onglets, pagination) : sinon Next.js calcule à l'avance chaque lien visible
  *  (~40 pages lourdes par affichage) et sature l'API avant le vrai clic. */
 export function Tableau({ colonnes, lignes, vide = 'Aucune donnée.' }: { colonnes: Colonne[]; lignes: Ligne[]; vide?: string }) {
   if (!lignes.length) return <p className="vide">{vide}</p>
-  const cliquable = lignes.some((l) => l.href)
-  const rangees = lignes.map((l, i) => (
-    <tr key={l.cle ?? i} className={l.total ? 'total' : l.actif ? 'actif' : undefined} aria-current={l.actif || undefined}>
-      {l.cellules.map((c, j) => (
-        <td key={j} className={colonnes[j]?.droite ? 'droite' : undefined}>
-          {j === 0 && l.href ? <Link prefetch={false} href={l.href} scroll={false}>{c}<Attente /></Link> : c}
-        </td>
-      ))}
-    </tr>
-  ))
-  return (
-    <div className="defile">
-      <table className={cliquable ? 'tableau cliquable' : 'tableau'}>
-        <colgroup>
-          {colonnes.map((c, i) => <col key={i} style={c.largeur ? { width: c.largeur } : undefined} />)}
-        </colgroup>
-        <thead>
-          <tr>{colonnes.map((c, i) => <th key={i} scope="col" className={c.droite ? 'droite' : undefined}>{c.nom}</th>)}</tr>
-        </thead>
-        {cliquable ? <CorpsCliquable>{rangees}</CorpsCliquable> : <tbody>{rangees}</tbody>}
-      </table>
-    </div>
-  )
+  const rangees: Rangee[] = lignes.map((l) => ({
+    cle: l.cle, total: l.total, actif: l.actif,
+    cellules: l.cellules.map((c, j) => (j === 0 && l.href ? <Link prefetch={false} href={l.href} scroll={false}>{c}<Attente /></Link> : c)),
+    textes: l.cellules.map((c) => (typeof c === 'string' || typeof c === 'number' ? null : texte(c))),   // null : la cellule est déjà du texte
+  }))
+  return <Grille key={colonnes.map((c) => c.nom).join('|')} colonnes={colonnes} rangees={rangees} cliquable={lignes.some((l) => l.href)} />
 }
 
 /** Barres horizontales : longueur proportionnelle à la plus grande valeur. */

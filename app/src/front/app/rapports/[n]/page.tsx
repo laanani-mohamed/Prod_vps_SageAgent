@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { Telecharger } from '../../../components/Interactions'
 import Page from '../../../components/Page'
 import {
-  Barres, Carte, Champ, Colonnes, Entete, Filtres, Interdit, Kpis, Pagination, Pile, Tableau,
+  Barres, Carte, Champ, Colonnes, Entete, Filtres, Interdit, Kpis, Pile, Tableau,
   type Colonne, type Kpi, type Ligne,
 } from '../../../components/ui'
 import { api, estCollaborateur, session } from '../../../lib/api'
@@ -16,7 +16,6 @@ type Donnees = {
   repartition: { libelle: string; valeur: number; nombre: number }[]; options: Record<string, string[]>; sections: Section[]
 }
 
-const TAILLE = 50
 const TRANCHES = ['0-60j', '60-90j', '90-120j', '+120j']
 const COULEURS_TRANCHES = ['#9ed8db', '#467599', '#1d3354', '#d64045'] // palette du rapport 9
 const GROUPES: [string, string][] = [['client', 'Client'], ['region', 'Région'], ['ville', 'Ville'], ['famille', 'Famille'], ['commercial', 'Collaborateur']]
@@ -25,28 +24,21 @@ const NOMBRE_DE: Record<string, string> = { client: 'clients', region: 'régions
 /** Valeur de la colonne `nom` d'une ligne de section. */
 const val = (s: Section, ligne: any[], nom: string) => ligne[s.colonnes.indexOf(nom)]
 
-/** Section en tableau, paginée par 50 ; ligne Total en tête si `totaux` (montants par nom de colonne). */
-function TableauSection({ s, p, chemin, cle, totaux, libelleTotal }: {
-  s: Section; p: Params; chemin: string; cle: string; totaux?: Record<string, number>; libelleTotal?: string
-}) {
-  const page = Number(lire(p, cle) || 1)
+/** Section en grille, toutes lignes (recherche, tri et CSV portent sur tout) ; ligne Total en tête si `totaux`
+ *  (montants par nom de colonne). */
+function TableauSection({ s, totaux, libelleTotal }: { s: Section; totaux?: Record<string, number>; libelleTotal?: string }) {
   const decimales = s.colonnes.map((_, j) => s.lignes.some((l) => typeof l[j] === 'number' && !Number.isInteger(l[j])))
   const nombre = s.colonnes.map((_, j) => s.lignes.some((l) => typeof l[j] === 'number'))
   const fmt = (v: any, j: number) => (typeof v === 'number' ? (decimales[j] ? mad(v) : entier(v)) : v == null || v === '' ? '—' : String(v))
   const colonnes: Colonne[] = s.colonnes.map((c, j) => ({ nom: c, droite: nombre[j] }))
-  const lignes: Ligne[] = s.lignes.slice((page - 1) * TAILLE, page * TAILLE).map((l) => ({ cellules: l.map(fmt) }))
+  const lignes: Ligne[] = s.lignes.map((l) => ({ cellules: l.map(fmt) }))
   if (totaux && s.lignes.length) {
     // Libellé (« 20 familles ») en 2e colonne si elle n'a pas de total (Nom client…), sinon à côté de « Total » (Région, Ville, Famille)
     const aCote = libelleTotal && s.colonnes[1] in totaux
     lignes.unshift({ total: true, cellules: s.colonnes.map((c, j) => (
       j === 0 ? (aCote ? `Total · ${libelleTotal}` : 'Total') : c in totaux ? fmt(totaux[c], j) : j === 1 && libelleTotal ? libelleTotal : '')) })
   }
-  return (
-    <>
-      <Tableau colonnes={colonnes} lignes={lignes} />
-      <Pagination total={s.lignes.length} page={page} taille={TAILLE} href={(n) => lien(chemin, p, { [cle]: n })} />
-    </>
-  )
+  return <Tableau colonnes={colonnes} lignes={lignes} />
 }
 
 function kpis(nom: string, d: Donnees): Kpi[] {
@@ -200,8 +192,8 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
     </>
   )
   const section = (i: number) => d!.sections[i]
-  const tableau = (i: number, cle: string, total?: string) => (
-    <TableauSection s={section(i)} p={p} chemin={chemin} cle={cle} totaux={total !== undefined ? d!.totaux : undefined} libelleTotal={total} />
+  const tableau = (i: number, total?: string) => (
+    <TableauSection s={section(i)} totaux={total !== undefined ? d!.totaux : undefined} libelleTotal={total} />
   )
 
   let blocs: React.ReactNode = null
@@ -213,7 +205,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
       blocs = <div className="grille">
         {!collab && <Carte titre="Répartition par collaborateur"><Barres items={barres(repCommercial, 'Collaborateur')} /></Carte>}
         <Carte titre="Répartition par région" note="code région Sage"><Barres items={barres(repRegion, 'Région')} /></Carte>
-        <Carte large titre="Chiffre d'affaire en détail">{tableau(0, 'page', `${entier(d.totaux.nombre)} ${NOMBRE_DE[f.group_by]}`)}</Carte>
+        <Carte large titre="Chiffre d'affaire en détail">{tableau(0, `${entier(d.totaux.nombre)} ${NOMBRE_DE[f.group_by]}`)}</Carte>
       </div>
       break
     }
@@ -225,7 +217,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
           <Colonnes legende={{ a: `P1 · ${date(f.date_from_1)} – ${date(f.date_to_1)}`, b: `P2 · ${date(f.date_from_2)} – ${date(f.date_to_2)}` }}
             groupes={s0.lignes.slice(0, 6).map((l) => ({ nom: String(val(s0, l, nomCol)), a: val(s0, l, 'CA Période 1'), b: val(s0, l, 'CA Période 2') }))} />
         </Carte>
-        <Carte large titre="Comparaison en détail">{tableau(0, 'page', `${entier(d.totaux.nombre)} lignes`)}</Carte>
+        <Carte large titre="Comparaison en détail">{tableau(0, `${entier(d.totaux.nombre)} lignes`)}</Carte>
       </div>
       break
     }
@@ -236,7 +228,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
         <Carte large titre="Solde restant par mois de facturation" note={`À nouveau (${court(d.totaux['A Nouveau'])}) hors graphique`}>
           <Colonnes legende={{ b: 'Solde TTC restant dû' }} groupes={mois.map((m) => ({ nom: m, b: d.totaux[m] ?? 0 }))} />
         </Carte>
-        <Carte large titre="Détail de la balance">{tableau(0, 'page', `${entier(d.totaux.nombre)} clients`)}</Carte>
+        <Carte large titre="Détail de la balance">{tableau(0, `${entier(d.totaux.nombre)} clients`)}</Carte>
       </div>
       break
     }
@@ -245,7 +237,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
         <Carte large titre="Répartition de l'encours par ancienneté" note={`${mad(d.totaux.Totale)} MAD`}>
           <Pile segments={TRANCHES.map((c, i) => ({ nom: c.replace('j', ' jours'), v: d.totaux[c] ?? 0, couleur: COULEURS_TRANCHES[i], libelle: court(d.totaux[c]) }))} />
         </Carte>
-        <Carte large titre="Détail de la balance âgée">{tableau(0, 'page', `${entier(d.totaux.nombre)} clients`)}</Carte>
+        <Carte large titre="Détail de la balance âgée">{tableau(0, `${entier(d.totaux.nombre)} clients`)}</Carte>
       </div>
       break
     case 'valeur_stock': {
@@ -254,7 +246,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
         <Carte titre="Valeur par dépôt" note="MAD"><Barres items={d.repartition.map((x) => ({ nom: x.libelle, v: x.valeur, libelle: court(x.valeur) }))} /></Carte>
         <Carte titre="Articles les plus valorisés" note="MAD"><Barres items={s0.lignes.slice(0, 6).map((l) => ({
           nom: String(val(s0, l, 'Réf. Article')), v: val(s0, l, 'Valeur Stock'), libelle: court(val(s0, l, 'Valeur Stock')) }))} /></Carte>
-        <Carte large titre="Détail — trié par valeur décroissante">{tableau(0, 'page', `${entier(d.totaux.nombre)} lignes`)}</Carte>
+        <Carte large titre="Détail — trié par valeur décroissante">{tableau(0, `${entier(d.totaux.nombre)} lignes`)}</Carte>
       </div>
       break
     }
@@ -269,7 +261,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
         </Carte>}
         {d.sections.slice(0, 6).map((x, i) => (
           <Carte key={x.titre} large={i < 3} titre={x.titre.replace(/^(\d)-/, '$1. ')} note={`${entier(x.lignes.length)} lignes`}>
-            {tableau(i, `page${i + 1}`)}
+            {tableau(i)}
           </Carte>
         ))}
       </div>
@@ -280,12 +272,12 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
         <Carte large titre="Ancienneté de la dernière vente" note="valeur du stock immobilisée">
           <Barres items={d.repartition.map((x) => ({ nom: x.libelle, v: x.valeur, libelle: `${entier(x.nombre)} produits · ${court(x.valeur)}` }))} />
         </Carte>
-        <Carte large titre={section(0).titre}>{tableau(0, 'page')}</Carte>
+        <Carte large titre={section(0).titre}>{tableau(0)}</Carte>
       </div>
       break
     case 'lots_peremption':
       blocs = section(0).lignes.length
-        ? <Carte titre={section(0).titre}>{tableau(0, 'page')}</Carte>
+        ? <Carte titre={section(0).titre}>{tableau(0)}</Carte>
         : <Carte titre={`Lots expirant dans les ${f.jours} prochains jours`}><p className="vide">Aucun lot en péremption détecté.</p></Carte>
       break
     case 'consommation': {
@@ -296,8 +288,8 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
           nom: String(val(familles, l, 'Famille')), v: val(familles, l, 'Qté Totale Consommée'), libelle: entier(val(familles, l, 'Qté Totale Consommée')) }))} /></Carte>
         <Carte titre="Articles les plus consommés" note="unités sur 6 mois"><Barres items={top.map((l) => ({
           nom: String(val(articles, l, 'Réf. Article')), v: val(articles, l, 'Total Consommation'), libelle: entier(val(articles, l, 'Total Consommation')) }))} /></Carte>
-        <Carte large titre="Récapitulatif par famille">{tableau(0, 'page_familles')}</Carte>
-        <Carte large titre="Détail par article">{tableau(1, 'page')}</Carte>
+        <Carte large titre="Récapitulatif par famille">{tableau(0)}</Carte>
+        <Carte large titre="Détail par article">{tableau(1)}</Carte>
       </div>
       break
     }

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import Page from '../../components/Page'
-import { Carte, Entete, Onglets, Pagination, Periode, Puce, Tableau } from '../../components/ui'
+import { Carte, Entete, Onglets, Periode, Puce, Tableau } from '../../components/ui'
 import { api, estCollaborateur, session, vue } from '../../lib/api'
 import { court, date, entier, pct } from '../../lib/format'
 import { anneeEnCours, lien, lire, type Params } from '../../lib/params'
@@ -12,7 +12,6 @@ import { anneeEnCours, lien, lire, type Params } from '../../lib/params'
 //  - impayé +90 j : rapport balance_agee (90-120 j + plus de 120 j), clients au-dessus de 1 MAD comme l'alerte du tableau de bord.
 const ONGLETS = { tous: 'Tous', fideles: 'Fidèles', gagnes: 'Nouveaux et réactivés', perdus: 'À relancer', impayes: 'Non réglées +90 j' } as const
 const SEUIL_IMPAYE = 1   // MAD, même seuil que SEUIL_IMPAYE de api/bi/vues_analyse.py
-const TAILLE = 20
 type Client = { code: string; nom: string; statut: string; ca?: number; pieces?: number; caN1?: number; derniere?: string; impaye: number }
 
 export default async function MesClients({ searchParams }: { searchParams: Promise<Params> }) {
@@ -56,7 +55,6 @@ export default async function MesClients({ searchParams }: { searchParams: Promi
   const onglet = (lire(p, 'statut') in ONGLETS ? lire(p, 'statut') : 'tous') as keyof typeof ONGLETS
   const lignes = tous.filter(filtres[onglet])
     .sort((x, y) => (onglet === 'impayes' ? y.impaye - x.impaye : (y.ca ?? y.caN1 ?? 0) - (x.ca ?? x.caN1 ?? 0)))
-  const page = Number(lire(p, 'page')) || 1
   const total = sc.lignes.reduce((t: number, l: any[]) => t + (v(sc, l, 'CA HT') ?? 0), 0)
   const ton: Record<string, 'bon' | 'mauvais' | undefined> = { Nouveau: 'bon', Réactivé: 'bon', 'À relancer': 'mauvais' }
 
@@ -64,14 +62,14 @@ export default async function MesClients({ searchParams }: { searchParams: Promi
     <Page theme="indigo">
       {entete}
       <Onglets items={Object.entries(ONGLETS).map(([cle, nom]) => ({
-        nom, nombre: tous.filter(filtres[cle as keyof typeof ONGLETS]).length, href: lien('/clients', p, { statut: cle === 'tous' ? undefined : cle, page: undefined }), actif: cle === onglet,
+        nom, nombre: tous.filter(filtres[cle as keyof typeof ONGLETS]).length, href: lien('/clients', p, { statut: cle === 'tous' ? undefined : cle }), actif: cle === onglet,
       }))} />
       <Carte titre={ONGLETS[onglet]} note={`${entier(lignes.length)} clients · CA HT net, avoirs déduits`}>
         <Tableau
           colonnes={[{ nom: 'Client' }, { nom: 'Statut', largeur: '150px' }, { nom: `CA HT ${annee}`, droite: true, largeur: '130px' },
             { nom: 'Factures et avoirs', droite: true, largeur: '120px' }, { nom: 'Repère' }, { nom: 'Non réglé +90 j (TTC)', droite: true, largeur: '140px' },
             { nom: '', droite: true, largeur: '120px' }]}
-          lignes={lignes.slice((page - 1) * TAILLE, page * TAILLE).map((c) => ({
+          lignes={lignes.map((c) => ({
             cle: c.code,
             cellules: [
               <span key="n">{c.nom}<span className="doux petit" style={{ display: 'block' }}>{c.code}</span></span>,
@@ -84,7 +82,6 @@ export default async function MesClients({ searchParams }: { searchParams: Promi
           }))}
           vide="Aucun client pour ce filtre."
         />
-        <Pagination total={lignes.length} page={page} taille={TAILLE} href={(x) => lien('/clients', p, { page: x })} />
       </Carte>
     </Page>
   )
