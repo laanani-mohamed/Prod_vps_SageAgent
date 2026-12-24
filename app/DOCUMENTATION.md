@@ -5,7 +5,8 @@
 > (vue d'ensemble, flux, démarrage, règles métier), puis consultez la partie 5 comme un plan
 > du code.
 >
-> Sources : lecture du code (état du dépôt au 27/10/2026, commit `91d897c`) et graphe de
+> Sources : lecture du code (état du dépôt au 27/10/2026, commit `91d897c`, mis à jour le 24/12/2026 :
+> retours MULIPARTS lots 1 à 3, PDF refaits, branche `retours-muliparts`) et graphe de
 > dépendances produit par graphify (`/opt/SageAgent/.claude/graphify-out/`).
 
 ---
@@ -39,9 +40,9 @@ L'application `app/` contient **6 briques**, qui partagent la même configuratio
 | **ETL** | `src/etl/` | Python, Polars, psycopg2 | Surveille les dépôts SFTP des clients, valide les fichiers et les charge dans PostgreSQL | service `SageAgent_etl` |
 | **API BI** | `src/api/` | FastAPI, Uvicorn | Expose les données (stock, référentiel, transactions, KPIs, rapports), protégée par JWT | service `SageAgent_api` (`127.0.0.1:8000` seulement : appelée par le front et Hermes) |
 | **Dashboard BI « ITBORD »** | `src/dashboard_bi/` | Streamlit, Plotly | Interface des clients finaux : tableau de bord, fichiers de base, ventes/achats, stock, règlements, rapports | `SageAgent_dashbi` (8505) ou une instance par client `sageagent-dashbi@<client>` (8506 à 8511) — **arrêtés et désactivés depuis le 20/11/2026**, remplacés par le front (partie 10.8) |
-| **Front ITBORD (nouveaux dashboards)** | `src/front/` | Next.js 16, React 19, TypeScript | Remplaçant du Dashboard BI : connexion, tableau de bord, fichier de base, ventes, achats, stock (+ plan des dépôts), règlements, les 9 rapports, « Passer bon de commande » (panier gardé dans le navigateur, PDF par l'API) et « Dépôt des fichiers » (directeur : envoi des 11 exports Sage au traitement ETL et suivi du chargement). Le navigateur ne parle qu'au front, qui appelle l'API côté serveur (jetons dans des cookies httpOnly) ; filtres et sélections dans l'URL, aucun calcul métier dans le front | service `SageAgent_front` (`127.0.0.1:8504` seulement), public sur **https://itbord.ma** (nginx + Let's Encrypt) |
+| **Front ITBORD (nouveaux dashboards)** | `src/front/` | Next.js 16, React 19, TypeScript | Remplaçant du Dashboard BI : connexion, tableau de bord, fichier de base, ventes, achats, stock (+ plan des dépôts), règlements, les 9 rapports, « Passer bon de commande » (panier gardé dans le navigateur, PDF par l'API) et « Dépôt des fichiers » (directeur : envoi des 11 exports Sage au traitement ETL et suivi du chargement). Le navigateur ne parle qu'au front, qui appelle l'API côté serveur (jetons dans des cookies httpOnly) ; filtres et sélections dans l'URL, aucun calcul métier dans le front. Tous les tableaux passent par `components/Grille.tsx` (recherche, tri, largeur des colonnes, export CSV, comme `st.dataframe`) ; chaque KPI du tableau de bord a un bouton « ? » (`Aide` de `components/ui.tsx` : explication, formule, utilité) | service `SageAgent_front` (`127.0.0.1:8504` seulement), public sur **https://itbord.ma** (nginx + Let's Encrypt) |
 | **Dashboard Ops** | `src/dashboard_ops/` | Streamlit | Outil **interne** : suivi des runs ETL, investigation d'erreurs, état des services, journal d'accès API, onboarding de nouveaux clients | service `SageAgent_dashops` (`127.0.0.1:8585`, chemin `/tech`), en ligne sur **https://itbord.ma/tech** (protégé par son mot de passe) |
-| **Rapports planifiés** | `src/reporting/` | pandas, fpdf, openpyxl, SMTP | Génère les rapports PDF/Excel de chaque client et les envoie par email | `SageAgent_rapports.timer` (tous les jours à 07:00, heure du Maroc), fourni dans `service/` mais **pas encore installé** |
+| **Rapports planifiés** | `src/reporting/` | pandas, Chrome headless (PDF), fpdf (repli), openpyxl, SMTP | Met en forme les 9 rapports (aussi servis par l'API au front) et génère les PDF/Excel de chaque client et les envoie par email | `SageAgent_rapports.timer` (tous les jours à 07:00, heure du Maroc), fourni dans `service/` mais **pas encore installé** |
 
 **Multi-client (« multi-tenant »)** : un client = un dossier SFTP `storage_srv/upload/<CLIENT>/`
 = un schéma PostgreSQL `<client>` (le nom du dossier en minuscules) = un ou plusieurs utilisateurs
@@ -179,7 +180,12 @@ ajoutez un indicateur.
 | **Évolution N-1** | Même période un an plus tôt (le 29 février devient le 28 février). |
 | **Valeur du stock** | `Σ F_ARTSTOCK.as_montsto` (montant du stock Sage), vide → 0 ; prix de revient = valeur ÷ quantité. |
 | **Coût de revient (marge)** | En cascade : prix de revient unitaire de la ligne → CMUP → prix d'achat article. |
-| **Montants affichés** | Séparateur de milliers et 2 décimales partout (dashboard, PDF, Excel). |
+| **Montants affichés** | Séparateur de milliers et 2 décimales partout (dashboard, PDF, Excel). Dans les PDF, le séparateur de milliers est l'espace insécable U+00A0 (les polices Inter et Manrope n'ont pas U+202F). |
+| **CA par ville / par famille** | Calculé sur les **lignes** de facture (`F_DOCLIGNE.dl_montanthtnet`, jointure article → famille, tiers → `ct_ville`), pas sur l'entête. Une facture sans ligne dans l'export n'y apparaît pas ; une facture à plusieurs familles compte dans chacune (le nombre de factures par famille ne s'additionne pas). La ville est un axe à part : la région reste `ct_coderegion`. |
+| **Taux de retour** | (bons de retour, type 4 + factures de vente 6/7 à HT négatif) ÷ **toutes** les factures de vente de la période × 100, en nombre de pièces. L'export n'a pas `DO_Provenance` : c'est le signe du HT qui désigne une facture de retour, pas son préfixe (« AV » chez MULIPARTS, « FR » chez CLIENT_01, « A2 » chez MMS…). Les bons d'avoir financier (type 5) ne comptent pas. Décision du 23/12/2026. |
+| **Clients actifs / total** | Actifs = clients facturés sur la période ; total = comptes `F_COMPTET` de type 0, mis en sommeil compris. Affiché en barre de %, comme l'encours et les dettes. |
+| **Objectif de CA** | Objectif annuel HT **par client** dans `config/objectifs_config.py` (10 MMAD pour tous par défaut) : jauge « % de l'objectif », « Requis par jour », objectifs de l'agent. |
+| **Qté Actuelle / Qté Commandée** (rapport Consommation) | Qté Actuelle = Σ `as_qtesto` tous dépôts. Qté Commandée = Σ `dl_qte` des commandes **clients** pas encore livrées : bons de commande (domaine 0, type 1) et préparations de livraison (type 2), toutes dates. Qté consommée = quantités facturées. |
 
 Les 11 tables Sage chargées (référence détaillée des colonnes :
 `data_Client/reference/Structure de la Base de donnee Interne.md`) :
@@ -300,7 +306,7 @@ locaux du type `from services.base import …` ou `from components.… import �
 ### 5.2 `config/` — Configuration partagée
 
 Point central : **toute valeur qui dépend de l'environnement est définie ici**, jamais dans les
-modules métier. D'après graphify, `config.etl_config` est importé par 19 modules : c'est le 3ᵉ
+modules métier. D'après graphify, `config.etl_config` est importé par 23 modules : c'est le 3ᵉ
 nœud le plus central du code.
 
 | Fichier | Rôle | Caractéristiques |
@@ -309,6 +315,7 @@ nœud le plus central du code.
 | `etl_config.py` | Chemins et paramètres de l'ETL | `STORAGE_ROOT` (env), `UPLOAD_BASE_PATH`, `ARCHIVE_BASE_PATH`, `ERROR_BASE_PATH`, `REPORT_BASE_PATH`, `QUEUE_DIR` (tous sous `storage_srv/`) ; `LOGS_DIR`, `ETL_LOG_DIR`, `ETL_ERROR_LOG_DIR`, `CLIENT_MESSAGE_LOG_DIR` ; watcher : stabilité 5 s, scan 15 s, timeout 600 s, `MIN_EXPECTED_FILES` = 11 ; `MAX_QUEUE_LIMIT` = 10 ; rapports d'erreur client : préfixe `ERREUR_`, rétention 30 jours, `error_report_filename()`. |
 | `db_config.py` | Connexion PostgreSQL | Charge `app/.env` et expose `DB_CONFIG` (host, port, database, user, password, `connect_timeout` = 10). Utilisé par l'ETL, l'API (pool), le dashboard Ops et les scripts. |
 | `logging_config.py` | Logs JSON de l'ETL | `setup_logging()` (appelé une fois par `etl/orchestration/main.py`) : console (INFO+), `logs/etl.log/<CLIENT>/<date>.log` (INFO+) et `logs/etl_error.log/<CLIENT>/<date>.log` (ERROR+). Le client est lu dans `extra={"client": …}` ; sans client, les logs vont dans `_general`. `CustomJSONFormatter` écrit une ligne JSON par log, avec les champs `extra` (`run_id`, `step`, `error_code`…). |
+| `objectifs_config.py` | Objectif annuel de CA par client | `OBJECTIFS_CA = {schéma: MAD HT}`, `OBJECTIF_CA_DEFAUT` = 10 MMAD, `objectif_ca(schema)`. Lu par `dashboard_uc`, `objectifs_uc` et `vues_analyse`. Pris en compte au redémarrage de l'API. |
 | `rapports_config.py` | Rapports planifiés par client | `RAPPORTS_CLIENTS = {CLIENT: {"destinataires": [...], "rapports": [{"rapport": nom, "filtres": {...}}]}}`. La docstring en tête liste **tous les rapports, leurs filtres et leurs valeurs par défaut**. Les périodes relatives (`annee_en_cours`, `mois_en_cours`, `mois_precedent`, `annee_precedente`) sont calculées le jour de la génération. Clients configurés aujourd'hui : `CROSS`, `health`. |
 | `dash_config.py` | Constantes d'un ancien dashboard (couleurs, types de documents, URL API) | **Non utilisé** : le dashboard BI lit sa propre copie, `src/dashboard_bi/config.py`. |
 
@@ -481,21 +488,21 @@ Endpoints (tous `analyst`) :
 
 | Méthode et chemin | Use case | Ce qu'il renvoie |
 |---|---|---|
-| `POST /dashboard` | `dashboard_uc` | 4 KPIs : CA HT (et N-1), achats, stock, encours, évolution mensuelle |
+| `POST /dashboard` | `dashboard_uc` | 4 KPIs : CA HT (et N-1), achats, stock, encours, évolution mensuelle ; objectif du client (`objectif_ca`, `pct_objectif_ca`), clients actifs / total (`nb_clients_total`, `pct_clients_actifs`) |
 | `GET /dashboard/last-update` | `last_update_uc` | Date du dernier `PipelineCompleted` du client (insensible à la casse) |
 | `GET /dashboard/objectifs` | `objectifs_uc` | Axes stratégiques et objectifs calculés |
-| `GET /dashboard/analytique` | `analytique_uc` | Marge brute, DSO, taux d'impayés, de retour, de conversion devis → facture, tops clients, fournisseurs, familles, articles par famille |
-| `POST /rapport/ca` | `rapport_ca_uc` | CA HT groupé par mois, client, région ou commercial |
+| `GET /dashboard/analytique` | `analytique_uc` | Marge brute, DSO, taux de factures non réglées, taux de retour (`nb_bon_retour`, `nb_facture_retour`, `taux_retour`, règle partie 4), de conversion devis → facture, tops clients, fournisseurs, familles, articles par famille |
+| `POST /rapport/ca` | `rapport_ca_uc` | CA HT groupé par mois, client, région, ville, famille ou commercial ; filtres `villes` et `familles` (ville et famille : CA des lignes) |
 | `POST /top-clients` / `POST /top-articles` | `top_clients_uc` / `top_articles_uc` | Top N par CA HT |
 | `POST /rapport/balance` | `balance_uc` | Balance client : À nouveau, un mois par colonne, En cours, Total (filtre par commercial) |
 | `POST /rapport/balance-agee` | `balance_agee_uc` | Encours par tranche d'ancienneté en jours |
-| `POST /rapport/visite-client` | `rapport_visite_uc` | Rapport « avant visite » en 7 sections : BC en cours, factures impayées, articles par mois (6 mois glissants), familles actives, dormantes ou jamais achetées, CA N vs N-1 |
+| `POST /rapport/visite-client` | `rapport_visite_uc` | Rapport « avant visite » en 7 sections : BC en cours, factures non réglées, articles par mois (6 mois glissants), familles actives, dormantes ou jamais achetées, CA N vs N-1 |
 | `POST /rapport/valeur-stock` | `valeur_stock_uc` | Σ `as_montsto` par dépôt, famille et article |
-| `POST /rapport/consommation` | `consommation_uc` | Consommation par article (colonnes mois en cours + M1 à M6, total, moyenne mensuelle calculée sur les 6 mois complets) et récapitulatif par famille ; les lignes à zéro sont exclues |
+| `POST /rapport/consommation` | `consommation_uc` | Consommation par article (colonnes mois en cours + M1 à M6, total, moyenne mensuelle calculée sur les 6 mois complets) et récapitulatif par famille ; colonnes **Qté Actuelle** et **Qté Commandée** (règle partie 4, `fetch_quantites` de `bi_consommation_repo`) ; les lignes à zéro sont exclues |
 | `POST /stats-tiers` | `stats_tiers_uc` | Statistiques d'un client (`ct_type=0`) ou d'un fournisseur (`ct_type=1`) sur une période, comparée à N-1 |
 | `POST /vues/{nom}` | `api/bi/vues.py` | Données prêtes à afficher des pages du front (filtrées, totalisées, paginées par 50) : `reglements`, `documents`, `document`, `compteurs`, `articles` (une ou plusieurs familles), `article`, `tiers`, `clients` (codes et noms, liste de choix du bon de commande), `depots`, `familles`, `stock_etat`, `stock_alertes`, `plan_depots`. Reprend les calculs pandas des pages Streamlit en passant par les services existants. Collaborateur : ses documents ; stock, achats, fournisseurs → 403 |
-| `POST /bon-commande` | `api/bi/vues.bon_commande` | PDF d'un bon de commande client (page « Passer bon de commande ») : client, lignes (référence, quantité, remise %) et remise globale saisis ; prix de vente, désignation et famille relus dans Sage ; totaux HT, TVA 20 % et TTC, mêmes colonnes que la page 9 de Streamlit. Rien n'est écrit en base. Client ou article inconnu → 400. Directeur et collaborateur |
-| `POST /rapports/{nom}?format=json\|pdf\|xlsx` | `reporting/generate.construire` | Les 9 rapports de l'onglet Rapports, mis en forme par `reporting/rapports.py` (même résultat que la tâche planifiée) : sections (`colonnes`, `lignes`), `totaux` (ligne Total), `repartition` (valeur par dépôt, ancienneté des dormants), ou le fichier PDF / Excel. `filtres` = clés de `config/rapports_config.py` (inconnu ou invalide → 400). Collaborateur : ses chiffres ; rapports de stock → 403 |
+| `POST /bon-commande` | `api/bi/vues.bon_commande` | PDF d'un bon de commande client (page « Passer bon de commande ») : client, lignes (référence, quantité, remise %) et remise globale saisis ; prix de vente, désignation et stock (tous dépôts) relus dans Sage, articles en stock insuffisant signalés ; commercial = celui du jeton, sinon le commercial attitré du client (`F_COMPTET.co_no`), sinon « Non identifié » ; totaux HT, TVA 20 % et TTC ; date et heure du Maroc. PDF mis en page par `reporting/pdf_html.bon_commande` (repli FPDF). Rien n'est écrit en base. Client ou article inconnu → 400. Directeur et collaborateur |
+| `POST /rapports/{nom}?format=json\|pdf\|xlsx` | `reporting/generate.construire` | Les 9 rapports de l'onglet Rapports, mis en forme par `reporting/rapports.py` (même résultat que la tâche planifiée) : sections (`colonnes`, `lignes`), `totaux` (ligne Total), `repartition` (valeur par dépôt, ancienneté des dormants), ou le fichier PDF (mis en page par `reporting/pdf_html.py`) / Excel, avec la ligne Total en gras. `filtres` = clés de `config/rapports_config.py` (inconnu ou invalide → 400). Collaborateur : ses chiffres ; rapports de stock → 403 |
 
 | Fichier / dossier | Rôle | Caractéristiques |
 |---|---|---|
@@ -504,9 +511,9 @@ Endpoints (tous `analyst`) :
 | `schemas.py` | Modèles Pydantic | `BaseBIRequest` (`client_schema`, `source_type` = `db_latest` par défaut, `snapshot_datetime`), une requête par rapport, `RapportResponse` (enveloppe générique `data` + métadonnées), `DashboardResponse`, `KpiAnalytiqueResponse`… Importé par 14 modules (nœud central d'après graphify). |
 | `service.py` | Répartiteur | Une fonction `get_*` par endpoint, qui appelle `<use_case>.execute(req)`. **Également appelé directement par `reporting/generate.py`.** |
 | `use_cases/*.py` | Un fichier par endpoint (13 fichiers) | Orchestration repository → calculs → réponse. `rapport_visite_uc.py` (le plus gros) et `consommation_uc.py` contiennent les tableaux croisés articles × mois glissants. `balance_agee_uc.py` réutilise le repository de `balance_uc.py`. |
-| `business_logic/kpi_calculations.py` | KPIs du tableau de bord | CA (factures de vente type 6, domaine 0), CA N-1, évolution sur 6 mois, encours, dettes fournisseurs (16/17), achats, clients actifs. |
-| `business_logic/analytique_calculations.py` | KPIs analytiques | DSO, impayés (> 1 MAD restant), retours, conversion, marge brute avec coût en cascade, tops. |
-| `business_logic/rapport_calculations.py` | Rapports CA et tops | Filtres de période, regroupements (mois, client, commercial, **région = `ct_coderegion`**), jointures tiers et collaborateur, ratios (facture moyenne, % du CA). Détecte aussi le « mode archive » (`do_type` toujours à 0). |
+| `business_logic/kpi_calculations.py` | KPIs du tableau de bord | CA (factures de vente type 6, domaine 0), CA N-1, évolution sur 6 mois, encours, dettes fournisseurs (16/17), achats, clients actifs (le total des comptes clients vient de `bi_dashboard_repo.fetch_nb_clients`). |
+| `business_logic/analytique_calculations.py` | KPIs analytiques | DSO, factures non réglées (> 1 MAD restant), retours (bons de retour + factures à HT négatif ÷ toutes les factures), conversion, marge brute avec coût en cascade, tops. |
+| `business_logic/rapport_calculations.py` | Rapports CA et tops | Filtres de période, regroupements (mois, client, commercial, **région = `ct_coderegion`**, ville, famille sur les lignes), filtres ville / famille, jointures tiers et collaborateur, ratios (facture moyenne, % du CA). Détecte aussi le « mode archive » (`do_type` toujours à 0). |
 | `business_logic/balance_calculations.py` | Balances | `calculate_balance_client` (colonnes par mois) et `calculate_balance_agee` (tranches en jours). |
 | `business_logic/stats_tiers_calculations.py` | Statistiques d'un tiers | Montant net HT, nombre de factures et d'avoirs, taux d'avoir, facture moyenne, série mensuelle N vs N-1, répartitions (famille, article, commercial), prix moyen payé par article (fournisseur). |
 | `repositories/base_bi_repo.py` | Interface abstraite `BaseBIRepository` | `fetch()` renvoie des données brutes. Hérité par 16 classes. |
@@ -720,9 +727,11 @@ chaque client déclaré dans `config/rapports_config.py`. Les données passent d
 
 | Fichier | Rôle | Caractéristiques |
 |---|---|---|
-| `generate.py` | Point d'entrée (`main`) | Ouvre le pool de connexions, puis pour chaque client : `_config_client` (contrôle de la configuration), `generate_report()` pour chaque rapport (données → `rapports.py` → `exports.py`), dépôt dans `storage_srv/rapport/<CLIENT>/<AAAA-MM-JJ>/<nom>.pdf/.xlsx/.json`. Un nom déjà utilisé le même jour devient `<nom>_2`. Le `.json` décrit les filtres, la période, la date et le nombre de lignes. Envoie ensuite les emails. **Code de sortie 1** si au moins un rapport échoue. Rapports disponibles : `chiffre_affaire`, `comparaison_ca`, `balance`, `balance_agee`, `valeur_stock`, `visite_client`, `produits_dormants`, `lots_peremption`, `consommation`. |
-| `rapports.py` | Mise en forme | Classe `Rapport` (nom, titre, sous-titre, sections `[(libellé, DataFrame)]`, un PDF par section ou non) et une fonction par rapport. Reproduit la logique des onglets de `7_Rapports.py`. |
-| `exports.py` | PDF et Excel | Excel (openpyxl) : vrais nombres au format `#,##0.00`, plusieurs feuilles possibles. PDF (fpdf) : nombres au format français, largeurs de colonnes proportionnelles, un tableau par section pour les rapports multi-sections. **Partagé avec le dashboard BI.** |
+| `generate.py` | Point d'entrée (`main`) | Ouvre le pool de connexions, puis pour chaque client : `_config_client` (contrôle de la configuration), `generate_report()` pour chaque rapport (données → `rapports.py` → `pdf_html.py` / `exports.py`), dépôt dans `storage_srv/rapport/<CLIENT>/<AAAA-MM-JJ>/<nom>.pdf/.xlsx/.json`. Un nom déjà utilisé le même jour devient `<nom>_2`. Le `.json` décrit les filtres, la période, la date et le nombre de lignes. Envoie ensuite les emails. **Code de sortie 1** si au moins un rapport échoue. Rapports disponibles : `chiffre_affaire`, `comparaison_ca`, `balance`, `balance_agee`, `valeur_stock`, `visite_client`, `produits_dormants`, `lots_peremption`, `consommation`. |
+| `rapports.py` | Mise en forme | Classe `Rapport` (nom, titre, sous-titre, sections `[(libellé, DataFrame)]`, `totaux`, `filtres` appliqués) et une fonction par rapport. `_sections_avec_total()` ajoute la ligne « Total » à chaque section (PDF et Excel). `Rapport.pdf(derniere_maj, schema)` passe par `pdf_html.py`, et retombe sur l'ancien PDF FPDF si Chrome manque ou échoue (erreur journalisée). Reproduit la logique des onglets de `7_Rapports.py`. |
+| `pdf_html.py` | PDF mis en page (maquettes du 24/12/2026) | Une page HTML par rapport, imprimée par Chrome headless (`chrome()` : `$ITBORD_CHROME`, sinon le Chrome de Playwright de `~/.cache/ms-playwright`, sinon le PATH). A4 paysage ; barre, numéro et couleur propres à chaque rapport ; logo du client (`src/front/public/logos/<schéma>.png`, sinon son nom) au-dessus d'ITBORD ; « Généré le … · données Sage du … » ; filtres en pastilles ; tuiles d'indicateurs ; graphiques propres à chaque rapport (barres, ▲/▼, tranches de la balance âgée, fiche avant visite) ; en-tête de tableau et ligne Total répétés sur chaque page ; « Page x / N ». Aussi `bon_commande()` (A4 portrait). Options Chrome indispensables : `--disable-pdf-tagging` (sinon PDF 12 fois plus lourd), pas de `--blink-settings=scriptEnabled=false` (Chrome sort sans PDF). |
+| `polices/` | Polices des PDF | Inter 400/600/700 et Manrope 700/800, latin et latin-ext, en **instances statiques** woff2 (une police variable serait embarquée en Type 3, lourde). |
+| `exports.py` | PDF de repli et Excel | Excel (openpyxl) : vrais nombres au format `#,##0.00`, plusieurs feuilles possibles, ligne Total en gras. PDF (fpdf) : n'est plus que le **repli** de `pdf_html.py` ; nombres au format français, largeurs proportionnelles, un tableau par section. **Partagé avec le dashboard BI.** |
 | `envoi.py` | Envoi des emails | SMTP SSL Gmail (`app/.env.mail`). **Un seul email par destinataire** avec tous les PDF et Excel du client. Le résultat (envoyé ou échec + erreur) est ajouté à la clé `"envois"` de chaque `.json`. `adresse_valide()` contrôle le format des adresses. |
 | `__init__.py` | Package | — |
 
@@ -731,28 +740,29 @@ chaque client déclaré dans `config/rapports_config.py`. Les données passent d
 ## 6. Carte des dépendances (graphify)
 
 Le graphe `/opt/SageAgent/.claude/graphify-out/graph.json` (ouvrable dans `graph_viewer.html`)
-compte **1 245 nœuds** (301 modules, 127 classes, 733 fonctions, 58 modules externes, plus la couche
-sémantique : 14 configs d'infra, 6 docs, 4 fichiers de données, 2 scripts) et **2 569 liens** (dont
-1 290 imports, 860 `DEFINES`, 161 mentions, 120 héritages, 47 appels d'API). Il couvre le Python
+compte **1 339 nœuds** (306 modules, 127 classes, 816 fonctions, 61 modules externes, plus la couche
+sémantique : 14 configs d'infra, 6 docs, 7 fichiers de données, 2 scripts) et **2 720 liens** (dont
+1 326 imports, 943 `DEFINES`, 166 mentions, 120 héritages, 47 appels d'API, 26 appels de vues BI). Il couvre le Python
 (`app/src`, `config`, `utils`), le front TS/TSX (imports, pages et routes Next) et les services systemd.
 
-Régénéré le **2026-12-01**. Pour le mettre à jour : `extract_graph.py` (ré-extraction AST + fusion de
+Régénéré le **2026-12-24**. Pour le mettre à jour : `extract_graph.py` (ré-extraction AST + fusion de
 `semantic_layer.json`, la couche annotée à la main pour les relations invisibles de l'AST), puis
 `analyze_graph.py` (god nodes, ponts entre communautés) et `build_viewer.py` (le `.html`).
 
-**Taille des groupes de modules** : `api.bi` 44, `api.referentiel` 43, `dashboard_bi` 42,
-`api.stock` 33, `etl` 28, `dashboard_ops` 14, `api.auth` 8, `config` 5, `api.transactions` 5,
-`map_data` 4, `api.core` 4, `api.common` 3, `utils` 2.
+**Taille des communautés** (nœuds, fonctions comprises) : `api.bi` 261, `front` 166, `dashboard_bi` 163,
+`api.referentiel` 122, `reporting` 120 (dont `pdf_html.py`, nouveau), `dashboard_ops` 103, `api.stock` 86, `etl` 83,
+`api.auth` 39, `api.transactions` 29, `api.depot` 20, `api.common` 16, `api.core` 15, `config` 12.
 
 **Nœuds centraux**, à modifier avec précaution car beaucoup de modules en dépendent :
 
 | Module | Liens | Pourquoi c'est central |
 |---|---|---|
+| `api.bi.vues` | 53 (32 entrants) | Vues prêtes à afficher du front et bon de commande |
 | `api.referentiel.repositories.factory_repo` | 31 | Enregistre toutes les implémentations PostgreSQL et archive |
-| `api.referentiel.repositories.base_repo` | 21 entrants | Interface de tous les repositories du référentiel |
-| `config.etl_config` | 19 entrants | Chemins de stockage utilisés par l'ETL, l'API, le dashboard Ops et les rapports |
+| `api.referentiel.repositories.base_repo` | 41 entrants | Interface de tous les repositories du référentiel |
+| `config.etl_config` | 23 entrants | Chemins de stockage utilisés par l'ETL, l'API, le dashboard Ops et les rapports |
 | `api.stock.repositories.factory_repo` / `api.bi.repositories.factory_repo` | 20 / 18 | Factories des deux autres modules |
-| `api.bi.repositories.base_bi_repo` | 16 entrants | Interface des repositories BI |
+| `api.bi.repositories.base_bi_repo` | 33 entrants | Interface des repositories BI |
 | `dashboard_bi.services.documents_service` | 15 | Service le plus utilisé par les pages |
 | `api.bi.schemas` / `api.referentiel.schemas` | 14 / 12 entrants | Contrats des requêtes et réponses |
 | `api.referentiel.repositories.archive_repo._loader` | 14 | Lecture des archives, partagée avec la BI |
@@ -829,8 +839,19 @@ Constatés à la lecture du code. À traiter avant ou pendant la reprise du proj
 10. `GET /` de l'API liste des endpoints qui n'existent pas (`/api/analytics/*`,
    `/api/recouvrement/*`, `/api/performance/*`, `/ai/ask*`). Seul Swagger `/docs` fait foi.
 11. La mise en forme des rapports existe en deux exemplaires (`dashboard_bi/pages/7_Rapports.py`
-    et `reporting/rapports.py`) : chaque modification doit être reportée dans les deux.
-12. Aucun test automatisé n'est présent dans `app/`.
+    et `reporting/rapports.py`). Streamlit étant arrêté, seul `reporting/rapports.py` (et `pdf_html.py`) est à jour.
+12. Tests automatisés : `app/tests/` (pytest, `cd app && .venv/bin/python -m pytest tests`). `test_clients_sql.py` recoupe
+    en SQL, en lecture seule, chaque schéma de `OBJECTIFS_CA` (health, vide, sauté) ; `test_calculs_lots.py`,
+    `test_rapports_totaux.py` et `test_pdf_html.py` (les 9 PDF, le bon de commande, le repli FPDF ; l'impression
+    est sautée si Chrome manque).
+13. Les PDF dépendent du Chrome de Playwright dans `~/.cache/ms-playwright` de l'utilisateur du service : s'il
+    disparaît, l'API retombe sur l'ancien PDF FPDF sans erreur visible (voir le journal de `SageAgent_api`).
+14. Listes paginées par l'API (articles, tiers, mouvements, règlements, documents) : la recherche, le tri et le CSV
+    de `Grille` ne portent que sur la page affichée. Rapports et /clients chargent toutes les lignes.
+15. **MULIPARTS crée une base Sage par an** : sa base ne contient que 2026 (plus 12 pièces reprises à l'ouverture :
+    factures de 2021 non réglées, factures « SOLDE2025 », inventaires). Comparaison N-1, dormants et avant visite
+    sont donc incomplets chez lui. Chargement des années antérieures (lot 4) étudié le 24/12/2026, pas encore fait :
+    ne **jamais** déposer un export d'une ancienne base dans son dossier SFTP habituel (l'import remplacerait 2026).
 
 ---
 
@@ -856,8 +877,11 @@ Constatés à la lecture du code. À traiter avant ou pendant la reprise du proj
    renvoie 404.** DNS, nginx et certificat : rien à faire (`*.itbord.ma`, partie 10).
 5. Collaborateurs : **Onboarding → « Créer un profil »** (rôle `collaborateur`, `co_no` de sa fiche Sage) ; chaque
    création écrit l'accès dans `~/comptes_itbord.csv`. Ce que voit un collaborateur : **4.1**.
-6. (Facultatif) Rapports planifiés : ajouter une entrée dans `config/rapports_config.py`.
-7. Test : déposer les 11 fichiers (SFTP **ou** page « Dépôt des fichiers ») et suivre le run dans
+6. Objectif de CA : une ligne `"<schéma>": <MAD HT>` dans `config/objectifs_config.py` (sinon 10 MMAD), puis
+   redémarrage de l'API. Logo des PDF : `src/front/public/logos/<schéma>.png` (ou le schéma sans « _ ») ; sans PNG,
+   le nom du client s'affiche dans un cadre.
+7. (Facultatif) Rapports planifiés : ajouter une entrée dans `config/rapports_config.py`.
+8. Test : déposer les 11 fichiers (SFTP **ou** page « Dépôt des fichiers ») et suivre le run dans
    « Historique des runs ».
 
 ### Certificat SSL de `itbord.ma`
