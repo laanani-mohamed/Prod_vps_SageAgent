@@ -403,8 +403,9 @@ def vue(
     summary="PDF d'un bon de commande client",
     description="""
 Bon de commande de la page « Passer bon de commande » (page 9 de Streamlit), au format PDF :
-lignes (référence, quantité, remise %) et remise globale saisies ; prix de vente, désignation et famille
-relus dans Sage ; totaux HT, TVA 20 % et TTC. Rien n'est écrit en base. Client ou article inconnu → 400.
+lignes (référence, quantité, remise %) et remise globale saisies ; prix de vente, désignation et stock
+relus dans Sage (articles en stock insuffisant signalés) ; commercial connecté, sinon commercial attitré du client ;
+totaux HT, TVA 20 % et TTC. Rien n'est écrit en base. Client ou article inconnu → 400.
 Directeur et collaborateur (référentiel partagé, aucune donnée d'un autre commercial).
     """,
 )
@@ -421,4 +422,5 @@ def bon_commande(
         current_user=current_user,
         client_schema=req.client_schema,
         req=req,
+        co_no_session=current_user.co_no,   # du jeton, jamais de la requête
     )

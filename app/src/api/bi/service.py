@@ -64,7 +64,7 @@ def get_rapport(req: RapportRequest, nom: str, format: str):
                 for titre, df in rapport.sections
             ],
         }
-    contenu = rapport.pdf(get_last_update(req.client_schema).last_update) if format == "pdf" else rapport.excel()
+    contenu = rapport.pdf(get_last_update(req.client_schema).last_update, req.client_schema) if format == "pdf" else rapport.excel()
     return Response(contenu, media_type=_TYPES_EXPORT[format],
                     headers={"Content-Disposition": f'attachment; filename="{rapport.nom}.{format}"'})
 
@@ -81,11 +81,11 @@ def get_vue(req: VueRequest, nom: str):
         raise HTTPException(status_code=400, detail=str(e))
 
 
-def get_bon_commande(req: BonCommandeRequest):
-    """PDF d'un bon de commande client (api/bi/vues.bon_commande)."""
+def get_bon_commande(req: BonCommandeRequest, co_no_session: int | None = None):
+    """PDF d'un bon de commande client (api/bi/vues.bon_commande) ; `co_no_session` : commercial connecté (jeton)."""
     try:
         nom, contenu = vues.bon_commande(req.client_schema, req.ct_num, [l.model_dump() for l in req.lignes],
-                                         req.remise_globale, get_last_update(req.client_schema).last_update)
+                                         req.remise_globale, get_last_update(req.client_schema).last_update, co_no_session)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return Response(contenu, media_type=_TYPES_EXPORT["pdf"], headers={"Content-Disposition": f'attachment; filename="{nom}"'})

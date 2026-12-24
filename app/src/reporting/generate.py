@@ -228,7 +228,9 @@ def construire(rapport: str, schema: str, filtres: dict = None, co_no: list = No
             f"Filtre(s) inconnu(s) pour '{rapport}' : {', '.join(sorted(inconnus))} "
             f"(acceptés : {', '.join(sorted(filtres_acceptes)) or 'aucun'})"
         )
-    return generateur(schema, filtres, co_no or [])
+    rapport, appliques = generateur(schema, filtres, co_no or [])
+    rapport.filtres = appliques
+    return rapport, appliques
 
 
 # ---------------------------------------------------------------------------
@@ -261,7 +263,7 @@ def generate_report(client: str, rapport: str, filtres: dict = None) -> str:
     init_db_pool()
     result, filtres_appliques = construire(rapport, schema, filtres)
     last_update = bi_service.get_last_update(schema).last_update
-    pdf, excel = result.pdf(last_update), result.excel()
+    pdf, excel = result.pdf(last_update, schema), result.excel()
 
     now = datetime.now()
     dossier = os.path.join(REPORT_BASE_PATH, dossier_client, now.strftime("%Y-%m-%d"))

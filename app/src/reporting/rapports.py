@@ -13,6 +13,7 @@ from typing import Optional
 
 import pandas as pd
 
+from reporting import pdf_html
 from reporting.exports import export_df_to_excel, export_df_to_pdf, export_sections_to_excel, export_visite_to_pdf
 
 logger = logging.getLogger("reporting.rapports")
@@ -29,6 +30,7 @@ class Rapport:
     repartition: list = field(default_factory=list)  # données du graphique : [{"libelle", "valeur", "nombre"}]
     options: dict = field(default_factory=dict)      # valeurs possibles des filtres (ex : dépôts et familles en stock)
     totaux_sections: dict = field(default_factory=dict)  # {libellé de section: {colonne: total}} ; à défaut, `totaux` pour la 1re
+    filtres: dict = field(default_factory=dict)          # filtres appliqués (reporting.generate.construire) : en-tête du PDF
 
     @property
     def nb_lignes(self) -> int:
@@ -52,8 +54,13 @@ class Rapport:
             sections.append((label, pd.concat([df, pd.DataFrame([ligne], columns=df.columns)], ignore_index=True)))
         return sections
 
-    def pdf(self, derniere_maj: str = "") -> bytes:
-        """Même PDF que les boutons de l'onglet ; `derniere_maj` = horodatage ISO des données du client."""
+    def pdf(self, derniere_maj: str = "", schema: str = "") -> bytes:
+        """PDF mis en page d'après les maquettes (reporting/pdf_html.py, logo du client `schema`) ;
+        à défaut de Chrome, l'ancien PDF FPDF. `derniere_maj` = horodatage ISO des données du client."""
+        try:
+            return pdf_html.pdf(self, schema, derniere_maj)
+        except Exception:
+            logger.exception("PDF '%s' : mise en page HTML impossible, repli sur l'export FPDF", self.nom)
         texte = f"Derniere mise a jour: {datetime.fromisoformat(derniere_maj).strftime('%d/%m/%Y %H:%M')}" if derniere_maj else ""
         sections = self._sections_avec_total()
         if self.pdf_par_section:
@@ -144,9 +151,9 @@ def rapport_ca(rows: list, group_by: str, date_from: str, date_to: str,
 # Onglet 2 : Comparaison CA
 # ---------------------------------------------------------------------------
 _CMP_JOIN = {
-    "client":     (["do_tiers"], {"do_tiers": "Code", "ct_intitule": "Nom"}),
+    "client":     (["do_tiers"], {"do_tiers": "Code", "ct_intitule": "Nom Client"}),
     "region":     (["ct_coderegion"], {"ct_coderegion": "Région"}),
-    "commercial": (["co_no"], {"co_no": "Code", "co_fullname": "Collaborateur"}),
+    "commercial": (["co_no"], {"co_no": "Code", "co_fullname": "Nom Collaborateur"}),
     "ville":      (["ct_ville"], {"ct_ville": "Ville"}),
     "famille":    (["fa_intitule"], {"fa_intitule": "Famille"}),
 }

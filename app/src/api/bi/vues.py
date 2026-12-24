@@ -7,8 +7,10 @@ SQL ; le périmètre co_no d'un collaborateur est imposé par secured_handle ava
 Chaque vue : (schéma, filtres, co_no) → dict JSON ; les listes sont paginées (TAILLE_PAGE lignes).
 """
 from __future__ import annotations
+import logging
 import re
-from datetime import date, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 from fastapi.encoders import jsonable_encoder
@@ -25,6 +27,7 @@ from api.referentiel.schemas import (
 from api.stock import service as stock
 from api.stock.schemas import CheckAvailabilityRequest, StockInsightRequest
 
+logger = logging.getLogger("api.bi.vues")
 TAILLE_PAGE = 50
 
 TYPES_DOCUMENT = {
@@ -280,22 +283,50 @@ def clients(schema: str, f: dict, co_no: list) -> dict:
 TAUX_TVA = 20.0
 
 
-def bon_commande(schema: str, ct_num: str, lignes: list[dict], remise_globale: float, derniere_maj: str | None) -> tuple[str, bytes]:
-    """PDF d'un bon de commande client (page 9 de Streamlit) : (nom du fichier, contenu).
-    Prix de vente, désignation et famille relus dans Sage ; quantités et remises (%) de la saisie ;
-    totaux HT, TVA et TTC après remise globale. Rien n'est écrit en base."""
-    from reporting.exports import export_df_to_pdf   # import local, comme reporting.generate dans service.py
+def bon_commande(schema: str, ct_num: str, lignes: list[dict], remise_globale: float, derniere_maj: str | None,
+                 co_no_session: int | None = None) -> tuple[str, bytes]:
+    """PDF d'un bon de commande client (page « Passer bon de commande ») : (nom du fichier, contenu).
+    Prix de vente, désignation et stock (tous dépôts) relus dans Sage ; commercial = celui qui est connecté
+    (`co_no_session`, lu dans le jeton), sinon le commercial attitré du client (F_COMPTET.co_no), sinon « Non identifié » ;
+    quantités et remises (%) de la saisie ; totaux HT, TVA et TTC après remise globale ; date et heure du Maroc.
+    Mise en page HTML (reporting/pdf_html.py), ou l'ancien PDF FPDF si Chrome manque ou échoue. Rien n'est écrit en base."""
+    from reporting import pdf_html                    # imports locaux, comme reporting.generate dans service.py
+    from reporting.exports import export_df_to_pdf
 
     tiers = _ref(ComptesTiersRequest(client_schema=schema, ct_type=[0]), "comptes-tiers")
     client = tiers[tiers["ct_num"] == ct_num] if not tiers.empty else tiers
     if client.empty:
         raise ValueError(f"Client {ct_num} introuvable")
     refs = [l["ar_ref"] for l in lignes]
-    art = _ref(ArticleDetailRequest(client_schema=schema, ar_ref_exact=refs, ar_sommeil=None), "articles/detail")
-    art = _num(art, "ar_prixven").drop_duplicates("ar_ref").set_index("ar_ref") if not art.empty else art
+    art = _ref(ArticleDetailRequest(client_schema=schema, ar_ref_exact=refs, with_stock=True, ar_sommeil=None), "articles/detail")
+    art = _num(art, "ar_prixven", "qte_stock_totale").drop_duplicates("ar_ref").set_index("ar_ref") if not art.empty else art
     manquants = [r for r in refs if r not in art.index]
     if manquants:
         raise ValueError(f"Article(s) introuvable(s) : {', '.join(manquants)}")
+
+    quand = datetime.now(ZoneInfo("Africa/Casablanca"))
+    jour = quand.date().isoformat()
+    nom_fichier = f"{re.sub(r'[^A-Za-z0-9_-]', '_', ct_num)}_{jour}.pdf"
+    bc = [{"ref": l["ar_ref"], "design": art.at[l["ar_ref"], "ar_design"], "qte": float(l["qte"]),
+           "pu": float(art.at[l["ar_ref"], "ar_prixven"]), "remise": float(l["remise_pct"]),
+           "stock": float(art.at[l["ar_ref"], "qte_stock_totale"])} for l in lignes]
+    for b in bc:
+        b["total"] = b["pu"] * b["qte"] * (1 - b["remise"] / 100)
+    brut = sum(b["total"] for b in bc)
+    ht = brut * (1 - remise_globale / 100)
+    ttc = ht * (1 + TAUX_TVA / 100)
+
+    c = client.iloc[0]
+    co_client = pd.to_numeric(c.get("co_no"), errors="coerce")
+    co_no = int(co_no_session or (0 if pd.isna(co_client) else co_client))
+    try:
+        page = pdf_html.bon_commande(
+            schema, {"code": ct_num, "nom": c["ct_intitule"] or ct_num},
+            {"code": co_no, "nom": vues_analyse._nom_commercial(co_no, vues_analyse._noms_commerciaux(schema))},
+            bc, remise_globale, TAUX_TVA, {"lignes": brut, "ht": ht, "tva": ttc - ht, "ttc": ttc}, quand, derniere_maj or "")
+        return nom_fichier, pdf_html.imprimer(page)
+    except Exception:
+        logger.exception("Bon de commande %s : mise en page HTML impossible, repli sur l'export FPDF", ct_num)
 
     df = pd.DataFrame([{
         "Réf. Famille": art.at[l["ar_ref"], "fa_codefamille"], "Réf. Article": l["ar_ref"],
@@ -303,9 +334,6 @@ def bon_commande(schema: str, ct_num: str, lignes: list[dict], remise_globale: f
         "Remise %": l["remise_pct"],
         "Total HT": art.at[l["ar_ref"], "ar_prixven"] * l["qte"] * (1 - l["remise_pct"] / 100),
     } for l in lignes])
-    brut = float(df["Total HT"].sum())
-    ht = brut * (1 - remise_globale / 100)
-    ttc = ht * (1 + TAUX_TVA / 100)
     recap = [[""] * 7]   # ligne vide : détache le récapitulatif des produits
     if remise_globale > 0:
         recap.append(["", "", "Remise globale", "", "", remise_globale, -(brut - ht)])
@@ -313,11 +341,10 @@ def bon_commande(schema: str, ct_num: str, lignes: list[dict], remise_globale: f
               ["", "", "TOTAL TTC", "", "", "", ttc]]
     df = pd.concat([df, pd.DataFrame(recap, columns=df.columns)], ignore_index=True)
 
-    jour = date.today().isoformat()
     maj = f"Derniere mise a jour: {datetime.fromisoformat(derniere_maj).strftime('%d/%m/%Y %H:%M')}" if derniere_maj else ""
-    pdf = export_df_to_pdf(df, title=f"Bon de Commande - {client.iloc[0]['ct_intitule'] or ct_num}",
+    pdf = export_df_to_pdf(df, title=f"Bon de Commande - {c['ct_intitule'] or ct_num}",
                            subtitle=f"Client {ct_num} - Date {jour}", recap_rows=len(recap), derniere_maj=maj)
-    return f"{re.sub(r'[^A-Za-z0-9_-]', '_', ct_num)}_{jour}.pdf", pdf
+    return nom_fichier, pdf
 
 
 def depots(schema: str, f: dict, co_no: list) -> dict:
