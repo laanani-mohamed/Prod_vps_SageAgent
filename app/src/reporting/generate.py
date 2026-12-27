@@ -149,16 +149,33 @@ def _comparaison_ca(schema: str, f: dict, co_no: list):
     return rapport, {**f, "group_by": group_by, "date_from_1": p1[0], "date_to_1": p1[1], "date_from_2": p2[0], "date_to_2": p2[1]}
 
 
-def _balance(schema: str, f: dict, co_no: list):
+def _vue_balance(f: dict, co_no: list) -> tuple:
+    """(commercial, par_commercial, filtres appliqués) des deux balances : une ligne par client par défaut ;
+    `par_commercial` (ou un commercial choisi) : une ligne par client et par commercial, colonne Commercial.
+    Un seul co_no en vue par commercial (commercial choisi dans le front) vaut commercial choisi : sous-titre, en-tête du PDF."""
     commercial = _entier(f, "commercial")
+    par_commercial = f.get("par_commercial", False)
+    if not isinstance(par_commercial, bool):
+        raise ValueError(f"par_commercial = {par_commercial!r} doit être true ou false")
+    par_commercial = par_commercial or commercial is not None
+    if par_commercial and commercial is None and len(co_no) == 1:
+        commercial = co_no[0]
+    appliques = {**f, "par_commercial": par_commercial}
+    if commercial is not None:
+        appliques["commercial"] = commercial
+    return commercial, par_commercial, appliques
+
+
+def _balance(schema: str, f: dict, co_no: list):
+    commercial, par_commercial, appliques = _vue_balance(f, co_no)
     rows = _donnees(bi_service.get_balance_client(BalanceClientRequest(client_schema=schema, co_no=co_no)))
-    return rapports.rapport_balance(rows, commercial), dict(f)
+    return rapports.rapport_balance(rows, commercial, par_commercial), appliques
 
 
 def _balance_agee(schema: str, f: dict, co_no: list):
-    commercial = _entier(f, "commercial")
+    commercial, par_commercial, appliques = _vue_balance(f, co_no)
     rows = _donnees(bi_service.get_balance_agee(BalanceClientRequest(client_schema=schema, co_no=co_no)))
-    return rapports.rapport_balance_agee(rows, commercial), dict(f)
+    return rapports.rapport_balance_agee(rows, commercial, par_commercial), appliques
 
 
 def _valeur_stock(schema: str, f: dict, co_no: list):
@@ -205,8 +222,8 @@ RAPPORTS = {
     "chiffre_affaire":   (_chiffre_affaire, {"group_by", "periode", "date_from", "date_to", "villes", "familles"}),
     "comparaison_ca":    (_comparaison_ca, {"group_by", "periode", "date_from_1", "date_to_1", "date_from_2", "date_to_2",
                                             "villes", "familles"}),
-    "balance":           (_balance, {"commercial"}),
-    "balance_agee":      (_balance_agee, {"commercial"}),
+    "balance":           (_balance, {"commercial", "par_commercial"}),
+    "balance_agee":      (_balance_agee, {"commercial", "par_commercial"}),
     "valeur_stock":      (_valeur_stock, {"depots", "familles", "articles"}),
     "visite_client":     (_visite_client, {"client"}),
     "produits_dormants": (_produits_dormants, {"mois"}),

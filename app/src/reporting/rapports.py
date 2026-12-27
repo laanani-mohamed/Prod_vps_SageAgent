@@ -241,6 +241,24 @@ def _non_identifie(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _vue_balance(df: pd.DataFrame, par_commercial: bool) -> pd.DataFrame:
+    """Lignes des balances (l'API en donne une par client et par commercial de la pièce).
+    Par client (défaut) : une ligne par client, montants additionnés sur tous ses commerciaux, sans colonne Commercial.
+    Par commercial : une ligne par client et par commercial, les lignes d'un même client côte à côte."""
+    montants = [c for c in df.columns if c not in ("Ref Client", "Nom Client", "Commercial", "Code Commercial")]
+    if not par_commercial:
+        df = df.groupby(["Ref Client", "Nom Client"], as_index=False, sort=False, dropna=False)[montants].sum()
+        return df.sort_values("Totale", ascending=False, kind="stable").reset_index(drop=True)
+    total_client = df.groupby("Ref Client", dropna=False)["Totale"].transform("sum")
+    return (df.assign(_client=total_client)
+            .sort_values(["_client", "Ref Client", "Totale"], ascending=[False, True, False], kind="stable")
+            .drop(columns="_client").reset_index(drop=True))
+
+
+def _sous_titre_balance(libelle: str, par_commercial: bool) -> str:
+    return _sous_titre_genere(f" - Commercial : {libelle}" if libelle != "Tout" else " - Par commercial" if par_commercial else "")
+
+
 def _totaux_balance(df: pd.DataFrame) -> dict:
     """Clients distincts (un client peut avoir une ligne par commercial) et total de chaque colonne de montant."""
     if df.empty:
@@ -249,11 +267,13 @@ def _totaux_balance(df: pd.DataFrame) -> dict:
             **_somme(df, [c for c in df.columns if c not in ("Ref Client", "Nom Client", "Commercial")])}
 
 
-def rapport_balance(rows: list, commercial: Optional[int] = None) -> Rapport:
-    """Balance par clients : A Nouveau, un mois par colonne, En Cours, Totale."""
+def rapport_balance(rows: list, commercial: Optional[int] = None, par_commercial: bool = False) -> Rapport:
+    """Balance par clients : A Nouveau, un mois par colonne, En Cours, Totale. Une ligne par client ; avec
+    `par_commercial` (ou un `commercial` choisi), une ligne par client et par commercial, colonne Commercial."""
+    par_commercial = par_commercial or commercial is not None
     df, libelle = _filtre_commercial(pd.DataFrame(rows), commercial)
     if not df.empty:
-        df = _non_identifie(df)
+        df = _vue_balance(_non_identifie(df), par_commercial)
         # Identifiants, puis mois (ordre de l'API, du plus ancien au plus récent), puis totaux.
         # "Code Commercial" ne sert qu'au filtre.
         fixed_debut = ["Ref Client", "Nom Client", "Commercial", "A Nouveau"]
@@ -263,23 +283,25 @@ def rapport_balance(rows: list, commercial: Optional[int] = None) -> Rapport:
     return Rapport(
         nom="balance",
         titre="Balance par Clients",
-        sous_titre=_sous_titre_genere(f" - Commercial : {libelle}" if libelle != "Tout" else ""),
+        sous_titre=_sous_titre_balance(libelle, par_commercial),
         sections=[("Balance par Clients", df)],
         totaux=_totaux_balance(df),
     )
 
 
-def rapport_balance_agee(rows: list, commercial: Optional[int] = None) -> Rapport:
-    """Balance âgée par clients : tranches 0-60j / 60-90j / 90-120j / +120j."""
+def rapport_balance_agee(rows: list, commercial: Optional[int] = None, par_commercial: bool = False) -> Rapport:
+    """Balance âgée par clients : tranches 0-60j / 60-90j / 90-120j / +120j. Une ligne par client ; avec
+    `par_commercial` (ou un `commercial` choisi), une ligne par client et par commercial, colonne Commercial."""
+    par_commercial = par_commercial or commercial is not None
     df, libelle = _filtre_commercial(pd.DataFrame(rows), commercial)
     if not df.empty:
-        df = _non_identifie(df)
+        df = _vue_balance(_non_identifie(df), par_commercial)
         desired_cols = ["Ref Client", "Nom Client", "Commercial", "0-60j", "60-90j", "90-120j", "+120j", "Totale"]
         df = df[[c for c in desired_cols if c in df.columns]]
     return Rapport(
         nom="balance_agee",
         titre="Rapport Balance Âgée",
-        sous_titre=_sous_titre_genere(f" - Commercial : {libelle}" if libelle != "Tout" else ""),
+        sous_titre=_sous_titre_balance(libelle, par_commercial),
         sections=[("Balance Âgée par Clients", df)],
         pdf_par_section=True,
         totaux=_totaux_balance(df),

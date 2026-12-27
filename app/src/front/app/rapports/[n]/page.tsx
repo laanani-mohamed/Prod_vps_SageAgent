@@ -2,13 +2,13 @@ import { notFound } from 'next/navigation'
 import { Telecharger } from '../../../components/Interactions'
 import Page from '../../../components/Page'
 import {
-  Barres, Carte, Champ, Colonnes, Entete, Filtres, Interdit, Kpis, Pile, Tableau,
+  Barres, Carte, Champ, Colonnes, Entete, Filtres, Interdit, Kpis, Onglets, Pile, Tableau,
   type Colonne, type Kpi, type Ligne,
 } from '../../../components/ui'
 import { api, estCollaborateur, session } from '../../../lib/api'
 import { court, date, entier, mad, optionsCommerciaux, pct } from '../../../lib/format'
 import { lien, lire, type Params } from '../../../lib/params'
-import { filtresRapport, RAPPORTS } from '../../../lib/rapports'
+import { filtresRapport, RAPPORTS, vueCommercial } from '../../../lib/rapports'
 
 type Section = { titre: string; colonnes: string[]; lignes: any[][] }
 type Donnees = {
@@ -152,6 +152,18 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
   const champCommercial = parCommercial && (
     <Champ label="Commercial" name="commercial" defaut={lire(p, 'commercial')} options={optionsCommerciaux(collaborateurs)} />
   )
+  // Balances (3, 9) : une ligne par client par défaut ; « + Commercial » ajoute la colonne Commercial et son filtre
+  const parVue = parCommercial && ['balance', 'balance_agee'].includes(r.nom)
+  const vueCom = parVue && vueCommercial(p)
+  const champVue = parVue && <>
+    <div className="champ-filtre"><span>Afficher</span>
+      <Onglets items={[
+        { nom: 'Par client', href: lien(chemin, p, { vue: undefined, commercial: undefined }), actif: !vueCom },
+        { nom: '+ Commercial', href: lien(chemin, p, { vue: 'commercial' }), actif: vueCom },
+      ]} />
+    </div>
+    {vueCom && <><input type="hidden" name="vue" value="commercial" />{champCommercial}</>}
+  </>
   const champsFiltres: Record<string, React.ReactNode> = {
     chiffre_affaire: <>
       <Champ label="Grouper par" name="group_by" defaut={f.group_by} options={groupes} />
@@ -169,7 +181,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
       {champsVilleFamille}
       {champCommercial}
     </>,
-    balance: champCommercial, balance_agee: champCommercial,
+    balance: champVue, balance_agee: champVue,
     valeur_stock: <>
       <Champ label="Dépôt" name="depot" defaut={lire(p, 'depot')} options={[['', 'Tous'], ...(d?.options.depots ?? []).map((x): [string, string] => [x, x])]} />
       <Champ label="Famille" name="famille" defaut={lire(p, 'famille')} options={[['', 'Toutes'], ...(d?.options.familles ?? []).map((x): [string, string] => [x, x])]} />
@@ -298,7 +310,7 @@ export default async function PageRapport({ params, searchParams }: { params: Pr
   return (
     <Page accent={r.couleur}>
       {titre(d?.sous_titre, exports)}
-      {champsFiltres[r.nom] && <Filtres bouton={r.nom === 'visite_client' ? 'Générer le rapport' : 'Générer'}>{champsFiltres[r.nom]}</Filtres>}
+      {champsFiltres[r.nom] && <Filtres bouton={r.nom === 'visite_client' ? 'Générer le rapport' : parVue && !vueCom ? null : 'Générer'}>{champsFiltres[r.nom]}</Filtres>}
       {!d ? <Carte><p className="vide">Sélectionnez un client pour générer le rapport.</p></Carte> : <>
         <Kpis accent items={kpis(r.nom, d)} />
         {blocs}

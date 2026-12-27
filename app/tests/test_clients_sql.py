@@ -133,3 +133,36 @@ def test_rapport_ca_par_famille_exporte_avec_total(sql, s):
     assert total[0] == "Total" and total[entetes.index("CA HT")] == pytest.approx(_ca_lignes(sql, s)[0], abs=0.01)
     assert r.options["familles"]
     assert r.pdf().startswith(b"%PDF")
+
+
+RESTE_DU = ("do_domaine = 0 AND do_type IN (6, 7) "
+            "AND ROUND(CAST(COALESCE(do_totalttc, 0) - COALESCE(do_montantregle, 0) AS NUMERIC), 2) > 0")
+
+
+@pytest.mark.parametrize("rapport", ["balance", "balance_agee"])
+def test_balances_par_client_puis_par_commercial(sql, s, rapport):
+    """Par client : une ligne par client, son reste dû TTC de toutes ses factures ; + Commercial : une ligne par
+    (client, commercial de la pièce) ; un commercial choisi : ses factures seulement."""
+    from reporting.generate import construire
+    reste = "SUM(COALESCE(do_totalttc, 0) - COALESCE(do_montantregle, 0))::float"
+    par_client = dict(sql(f"SELECT do_tiers, {reste} FROM {q(s)}.f_docentete WHERE {RESTE_DU} GROUP BY 1", {}))
+    paires = sql(f"SELECT do_tiers, COALESCE(co_no, 0), {reste} FROM {q(s)}.f_docentete WHERE {RESTE_DU} GROUP BY 1, 2", {})
+
+    r, f = construire(rapport, s, {})
+    df = r.sections[0][1]
+    assert f["par_commercial"] is False and "Commercial" not in df.columns
+    assert df["Ref Client"].is_unique and len(df) == len(par_client)
+    for ref, totale in zip(df["Ref Client"], df["Totale"]):
+        assert totale == pytest.approx(par_client[ref], abs=0.01), ref
+
+    r, _ = construire(rapport, s, {"par_commercial": True})
+    df = r.sections[0][1]
+    assert "Commercial" in df.columns and len(df) == len(paires)
+    assert r.totaux["Totale"] == pytest.approx(sum(par_client.values()), abs=0.05)
+
+    code, = max({c for _, c, _ in paires}, key=lambda c: sum(1 for _, x, _ in paires if x == c)),
+    r, _ = construire(rapport, s, {"par_commercial": True}, [code])
+    df = r.sections[0][1]
+    attendu = {t: v for t, c, v in paires if c == code}
+    assert len(df) == len(attendu) and r.totaux["Totale"] == pytest.approx(sum(attendu.values()), abs=0.05)
+    assert r.pdf("", s).startswith(b"%PDF")

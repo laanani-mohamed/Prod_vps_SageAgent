@@ -6317,6 +6317,12 @@
    "path": "app/src/reporting/generate.py"
   },
   {
+   "id": "mod:app.src.reporting.generate:_vue_balance",
+   "label": "_vue_balance",
+   "type": "function",
+   "path": "app/src/reporting/generate.py"
+  },
+  {
    "id": "mod:app.src.reporting.generate:_balance",
    "label": "_balance",
    "type": "function",
@@ -6635,8 +6641,8 @@
    "path": "app/src/reporting/pdf_html.py"
   },
   {
-   "id": "mod:app.src.reporting.pdf_html:_commercial",
-   "label": "_commercial",
+   "id": "mod:app.src.reporting.pdf_html:_vue",
+   "label": "_vue",
    "type": "function",
    "path": "app/src/reporting/pdf_html.py"
   },
@@ -6793,6 +6799,18 @@
   {
    "id": "mod:app.src.reporting.rapports:_non_identifie",
    "label": "_non_identifie",
+   "type": "function",
+   "path": "app/src/reporting/rapports.py"
+  },
+  {
+   "id": "mod:app.src.reporting.rapports:_vue_balance",
+   "label": "_vue_balance",
+   "type": "function",
+   "path": "app/src/reporting/rapports.py"
+  },
+  {
+   "id": "mod:app.src.reporting.rapports:_sous_titre_balance",
+   "label": "_sous_titre_balance",
    "type": "function",
    "path": "app/src/reporting/rapports.py"
   },
@@ -7876,6 +7894,18 @@
   {
    "id": "mod:app.src.front.lib.rapports:RAPPORTS",
    "label": "RAPPORTS",
+   "type": "function",
+   "path": "app/src/front/lib/rapports.ts"
+  },
+  {
+   "id": "mod:app.src.front.lib.rapports:VUE_COMMERCIAL",
+   "label": "VUE_COMMERCIAL",
+   "type": "function",
+   "path": "app/src/front/lib/rapports.ts"
+  },
+  {
+   "id": "mod:app.src.front.lib.rapports:vueCommercial",
+   "label": "vueCommercial",
    "type": "function",
    "path": "app/src/front/lib/rapports.ts"
   },
@@ -15064,7 +15094,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.app",
-   "target": "mod:app.src.api.auth.config",
+   "target": "mod:app.src.dashboard_bi.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -15076,7 +15106,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.app",
-   "target": "mod:app.src.dashboard_bi.config",
+   "target": "mod:app.src.api.auth.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -16168,7 +16198,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.pages.7_Rapports",
-   "target": "mod:app.src.api.auth.config",
+   "target": "mod:app.src.dashboard_bi.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -16180,7 +16210,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.pages.7_Rapports",
-   "target": "mod:app.src.dashboard_bi.config",
+   "target": "mod:app.src.api.auth.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -16414,7 +16444,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.services.base",
-   "target": "mod:app.src.api.auth.config",
+   "target": "mod:app.src.dashboard_bi.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -16426,7 +16456,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.services.base",
-   "target": "mod:app.src.dashboard_bi.config",
+   "target": "mod:app.src.api.auth.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -16600,7 +16630,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.services.documents_service",
-   "target": "mod:app.src.api.auth.config",
+   "target": "mod:app.src.dashboard_bi.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -16612,7 +16642,7 @@
   },
   {
    "source": "mod:app.src.dashboard_bi.services.documents_service",
-   "target": "mod:app.src.dashboard_bi.config",
+   "target": "mod:app.src.api.auth.config",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -17050,13 +17080,13 @@
   },
   {
    "source": "mod:app.src.dashboard_ops.app",
-   "target": "mod:app.src.api.auth",
+   "target": "mod:app.src.dashboard_ops.auth",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
   {
    "source": "mod:app.src.dashboard_ops.app",
-   "target": "mod:app.src.dashboard_ops.auth",
+   "target": "mod:app.src.api.auth",
    "type": "IMPORTS",
    "confidence": "INFERRED"
   },
@@ -19408,6 +19438,12 @@
   },
   {
    "source": "mod:app.src.reporting.generate",
+   "target": "mod:app.src.reporting.generate:_vue_balance",
+   "type": "DEFINES",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.reporting.generate",
    "target": "mod:app.src.reporting.generate:_balance",
    "type": "DEFINES",
    "confidence": "EXTRACTED"
@@ -19834,7 +19870,7 @@
   },
   {
    "source": "mod:app.src.reporting.pdf_html",
-   "target": "mod:app.src.reporting.pdf_html:_commercial",
+   "target": "mod:app.src.reporting.pdf_html:_vue",
    "type": "DEFINES",
    "confidence": "EXTRACTED"
   },
@@ -20045,6 +20081,18 @@
   {
    "source": "mod:app.src.reporting.rapports",
    "target": "mod:app.src.reporting.rapports:_non_identifie",
+   "type": "DEFINES",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.reporting.rapports",
+   "target": "mod:app.src.reporting.rapports:_vue_balance",
+   "type": "DEFINES",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.reporting.rapports",
+   "target": "mod:app.src.reporting.rapports:_sous_titre_balance",
    "type": "DEFINES",
    "confidence": "EXTRACTED"
   },
@@ -23013,6 +23061,18 @@
    "confidence": "EXTRACTED"
   },
   {
+   "source": "mod:app.src.front.lib.rapports",
+   "target": "mod:app.src.front.lib.rapports:VUE_COMMERCIAL",
+   "type": "DEFINES",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "mod:app.src.front.lib.rapports",
+   "target": "mod:app.src.front.lib.rapports:vueCommercial",
+   "type": "DEFINES",
+   "confidence": "EXTRACTED"
+  },
+  {
    "source": "mod:app.src.front.lib.session",
    "target": "mod:app.src.front.lib.session:lireJeton",
    "type": "DEFINES",
@@ -23140,14 +23200,20 @@
   },
   {
    "source": "infra:nginx.itbord_ma_conf",
-   "target": "infra:systemd.sageagent_front",
+   "target": "infra:systemd.sageagent_dashops",
    "type": "ROUTES_TO",
    "confidence": "EXTRACTED"
   },
   {
    "source": "infra:nginx.itbord_ma_conf",
-   "target": "infra:systemd.sageagent_dashops",
+   "target": "infra:systemd.sageagent_front",
    "type": "ROUTES_TO",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.auth.router:login_for_access_token",
+   "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
   {
@@ -23164,181 +23230,7 @@
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.auth.router:login_for_access_token",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.config.logging_config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.vues",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.validation.val_files_sizes",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.map_data.reference",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.utils.file_stats",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.map_data.reference.file_table_map",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.transactions.query_builder",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.tiers_stats",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.views.4_Services",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.depot_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.services.system_status",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.reporting.rapports",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.metrics",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.common.archive_tsv",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.validation.val_schema_quality",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.styles_initiale",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.utils.grep_run_id_logs",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.stock.repositories.archive_repo.base_archive",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.config.objectifs_config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.db",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.6_Reglements",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api._base_router",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.config.rapports_config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.config.etl_config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.base",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.services.log_reader",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.clean_nulls",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.validation.val_files_names",
+   "target": "mod:app.src.etl.orchestration.pipeline_state",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
@@ -23350,289 +23242,19 @@
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.orchestration.event_store",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.charts",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.utils.db_safe",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.sidebar",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.core.exceptions",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.core.formatters",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.views.5_Acces_API",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.utils.sage_cleaner",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.config.dash_config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.2_Fichier_de_Base",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.reporting.exports",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.tiers_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.stock.business_logic.aggregations",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.rate_limiter",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.config.db_config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.article_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.services.audit_reader",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.map_data.reference.columns_order_number",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.auth.dependencies",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.components.ui",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.utils.null_cleaner",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.utils.purge_archives",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.styles_fichier_base",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.documents_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.sales_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.auth.audit",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.reporting.generate",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.referentiel.business_logic.enrichments",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.core.constants",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.data_tables",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.auth.redis_client",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.business_logic.analytique_calculations",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.5_Mouvements_Stock",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.stock.business_logic.source_meta",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.repositories.archive_repo.base_bi_archive",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.components.formatting",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.auth",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.app",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.views.2_Investigation",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.utils.auth.create_user",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.services.run_status",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.utils.purge.purge_archives",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.stock.business_logic.alerts",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.styles_sidebar",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
    "target": "mod:app.src.dashboard_bi.services.stock_service",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.business_logic.stats_tiers_calculations",
+   "target": "mod:app.src.dashboard_bi.components.tiers_stats",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.archive.archiver",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.1_Tableau_de_Bord",
+   "target": "mod:app.src.dashboard_bi.services.depot_service",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
@@ -23644,121 +23266,31 @@
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.utils.cache",
+   "target": "mod:app.src.dashboard_ops.components.ui",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.stock.business_logic.comparison",
+   "target": "mod:app.src.dashboard_bi.config",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.broker.queue_manager",
+   "target": "mod:app.src.dashboard_ops.services.audit_reader",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.4_Gestion_Achats",
+   "target": "mod:app.src.dashboard_ops.services.log_reader",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.depot.router",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.ingestion.ingestor",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.orchestration.main",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.use_cases.balance_uc",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.9_Nouveau_Bon_Commande",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.api_client",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.business_logic.kpi_calculations",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.services.run_volumes",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.use_cases.consommation_uc",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.top_client_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.8_Agent_BI",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.referentiel.business_logic.validators",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.bi_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.services.client_message",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.repositories.base_bi_repo",
+   "target": "mod:app.src.api.bi.vues",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
@@ -23770,19 +23302,79 @@
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.views.3_Onboarding",
+   "target": "mod:app.src.etl.reporting.investigate_error",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.7_Rapports",
+   "target": "mod:app.src.api.bi.business_logic.rapport_calculations",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.ops_config",
+   "target": "mod:app.src.api.bi.use_cases.consommation_uc",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.pages.1_Tableau_de_Bord",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.utils.purge.purge_archives",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.business_logic.analytique_calculations",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.core.formatters",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.utils.null_cleaner",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.services.run_status",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.map_data.reference",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.pages.3_Gestion_Ventes",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.use_cases.balance_agee_uc",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.top_client_service",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
@@ -23794,7 +23386,235 @@
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.components.status_badge",
+   "target": "mod:app.src.reporting.generate",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.referentiel_service",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.clean_nulls",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.reporting.pdf_html",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.config.etl_config",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.stock.business_logic.valuations",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.utils.cache",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.app",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.utils.auth.create_user",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.repositories.base_bi_repo",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.business_logic.balance_calculations",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.referentiel.business_logic.serializers",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.config.dash_config",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.orchestration.event_store",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.validation.val_files_sizes",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.utils.purge_archives",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.core.exceptions",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.pages.6_Reglements",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.orchestration.main",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.config.logging_config",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.utils.grep_run_id_logs",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.ops_config",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.db",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.core.constants",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.auth.redis_client",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.components.formatting",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.views.2_Investigation",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.components.investigation_view",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.sales_service",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.map_data.reference.file_table_map",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.worker.pipeline_worker",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.auth.audit",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.config.rapports_config",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.ingestion.ingestor",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.metrics",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.charts",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.auth.router",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.data_tables",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.config.db_config",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
@@ -23806,7 +23626,343 @@
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.business_logic.rapport_calculations",
+   "target": "mod:app.src.dashboard_bi.pages.2_Fichier_de_Base",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.services.clients_etat",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.reporting.rapports",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.base",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.tiers_service",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.depot.router",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.config.objectifs_config",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.pages.4_Gestion_Achats",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.pages.5_Mouvements_Stock",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.core.validators",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.services.run_volumes",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.common.cache",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.map_data.reference.columns_order_number",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.bi_service",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.views.5_Acces_API",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.common.prechauffage",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.documents_service",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.auth.dependencies",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.archive.archiver",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.pages.7_Rapports",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.auth.config",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.reporting.error_report",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.broker.queue_manager",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.services.system_status",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.auth_guard",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.stock.business_logic.alerts",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.common.pg_executor",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api._base_router",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.components.status_badge",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.views.4_Services",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.referentiel.business_logic.validators",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.referentiel.repositories.archive_repo._loader",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.transactions.query_builder",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.styles_initiale",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.watcher.watcher",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.referentiel.business_logic.enrichments",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.use_cases.rapport_visite_uc",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.utils.sage_cleaner",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.common.archive_tsv",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.styles_fichier_base",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.styles_sidebar",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.reporting.exports",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.rate_limiter",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.stock.business_logic.aggregations",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.services.client_message",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.validation.val_files_names",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.article_service",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.api_client",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.etl.utils.db_safe",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.services.reglements_service",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.repositories.archive_repo.base_bi_archive",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.business_logic.kpi_calculations",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.bi.use_cases.balance_uc",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.components.sidebar",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_bi.pages.8_Agent_BI",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.dashboard_ops.auth",
+   "type": "MENTIONS",
+   "confidence": "INFERRED"
+  },
+  {
+   "source": "doc:app.DOCUMENTATION",
+   "target": "mod:app.src.api.stock.business_logic.comparison",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
@@ -23824,151 +23980,55 @@
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.services.clients_etat",
+   "target": "mod:app.src.api.stock.repositories.archive_repo.base_archive",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.reporting.investigate_error",
+   "target": "mod:app.src.etl.validation.val_schema_quality",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.components.auth_guard",
+   "target": "mod:app.src.api.bi.repositories.pg_repo.sql_helpers",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_ops.components.investigation_view",
+   "target": "mod:app.src.etl.utils.file_stats",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.core.validators",
+   "target": "mod:app.src.dashboard_ops.views.3_Onboarding",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.reporting.error_report",
+   "target": "mod:app.src.api.stock.business_logic.source_meta",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.business_logic.balance_calculations",
+   "target": "mod:app.src.dashboard_bi.pages.9_Nouveau_Bon_Commande",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.use_cases.rapport_visite_uc",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.reporting.pdf_html",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.reglements_service",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.common.cache",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.referentiel.repositories.archive_repo._loader",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.common.prechauffage",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.stock.business_logic.valuations",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.auth.config",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.referentiel.business_logic.serializers",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.bi.use_cases.balance_agee_uc",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.watcher.watcher",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.worker.pipeline_worker",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.common.pg_executor",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.api.auth.router",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.etl.orchestration.pipeline_state",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.pages.3_Gestion_Ventes",
-   "type": "MENTIONS",
-   "confidence": "INFERRED"
-  },
-  {
-   "source": "doc:app.DOCUMENTATION",
-   "target": "mod:app.src.dashboard_bi.services.referentiel_service",
+   "target": "mod:app.src.api.bi.business_logic.stats_tiers_calculations",
    "type": "MENTIONS",
    "confidence": "INFERRED"
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.stock.router:get_stock_insights",
+   "target": "mod:app.src.api.referentiel.router:get_familles",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
@@ -23980,13 +24040,55 @@
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.bi.router:dashboard_objectifs",
+   "target": "mod:app.src.api.transactions.router:get_achats",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.bi.router:dashboard",
+   "target": "mod:app.src.api.stock.router:compare_stock_time",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.bi.router:top_clients",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.stock.router:get_stock_insights",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.referentiel.router:get_documents_entete",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.bi.router:dashboard_analytique",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.auth.router:refresh_access_token",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.referentiel.router:get_types_tiers",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.referentiel.router:get_lots_series",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
@@ -24004,7 +24106,13 @@
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.referentiel.router:get_documents_entete",
+   "target": "mod:app.src.api.referentiel.router:get_types_documents",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.bi.router:dashboard",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
@@ -24016,73 +24124,13 @@
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.auth.router:login_for_access_token",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
    "target": "mod:app.src.api.stock.router:get_catalog_search",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.auth.router:logout",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.bi.router:rapport_ca",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.referentiel.router:get_documents_ligne",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.referentiel.router:get_types_documents",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.bi.router:top_articles",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.referentiel.router:get_lots_series",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.referentiel.router:get_familles",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.bi.router:rapport_balance",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.transactions.router:get_documents",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.stock.router:get_stock_availability",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.referentiel.router:get_types_tiers",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
@@ -24094,7 +24142,37 @@
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.transactions.router:get_achats",
+   "target": "mod:app.src.api.stock.router:get_stock_availability",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.bi.router:top_articles",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.bi.router:rapport_balance",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.auth.router:logout",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.referentiel.router:get_documents_ligne",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.bi.router:dashboard_objectifs",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
@@ -24106,43 +24184,25 @@
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.auth.router:refresh_access_token",
+   "target": "mod:app.src.api.referentiel.router:get_articles_detail",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.bi.router:rapport_ca",
+   "type": "MENTIONS",
+   "confidence": "EXTRACTED"
+  },
+  {
+   "source": "doc:hermes-docker.TOOLS_API",
+   "target": "mod:app.src.api.transactions.router:get_documents",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },
   {
    "source": "doc:hermes-docker.TOOLS_API",
    "target": "mod:app.src.api.referentiel.router:get_collaborateurs",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.stock.router:compare_stock_time",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.bi.router:dashboard_analytique",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.auth.router:login_for_access_token",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.bi.router:top_clients",
-   "type": "MENTIONS",
-   "confidence": "EXTRACTED"
-  },
-  {
-   "source": "doc:hermes-docker.TOOLS_API",
-   "target": "mod:app.src.api.referentiel.router:get_articles_detail",
    "type": "MENTIONS",
    "confidence": "EXTRACTED"
   },

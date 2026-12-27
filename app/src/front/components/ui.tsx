@@ -213,9 +213,10 @@ export function Pagination({ total, page, taille, href }: { total: number; page:
 /** Formulaire de filtres (GET) : les valeurs partent dans l'URL, la page se recharge côté serveur.
  *  `titre` / `note` : en-tête ; `suite` : seconde ligne (le bouton s'y place) ; `cadre={false}` : dans une carte existante. */
 export function Filtres({ children, bouton = 'Appliquer', colonnes, titre, note, suite, cadre = true }: {
-  children: ReactNode; bouton?: string; colonnes?: string; titre?: string; note?: string; suite?: ReactNode; cadre?: boolean
+  children: ReactNode; bouton?: string | null; colonnes?: string; titre?: string; note?: string; suite?: ReactNode; cadre?: boolean
 }) {
-  const valider = <button type="submit" className="principal">{bouton}</button>
+  // bouton = null : rien à valider (les choix sont des liens)
+  const valider = bouton && <button type="submit" className="principal">{bouton}</button>
   return (
     <FormulaireGet className={cadre ? 'carte bloc-filtres' : 'bloc-filtres'}>
       {titre && <div className="carte-titre"><h2 className="moyen">{titre}</h2>{note && <span className="doux petit">{note}</span>}</div>}

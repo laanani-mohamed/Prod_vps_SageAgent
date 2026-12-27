@@ -29,8 +29,11 @@ comparaison_ca     group_by    idem chiffre_affaire
                    date_from_1 / date_to_1 / date_from_2 / date_to_2   dates fixes, remplacent periode
                    villes / familles   idem chiffre_affaire
 
-balance            commercial  code collaborateur (co_no), 0 = Non identifié          (défaut : tous)
-balance_agee       commercial  idem
+balance            par_commercial  true : une ligne par client ET par commercial, colonne Commercial
+                               (défaut false : une ligne par client, tous commerciaux additionnés)
+                   commercial  code collaborateur (co_no), 0 = Non identifié          (défaut : tous)
+                               ses factures seulement ; implique par_commercial
+balance_agee       par_commercial / commercial   idem
 
 valeur_stock       depots      liste d'intitulés de dépôt, ex : ["SIEGE", "MAGAZIN"]   (défaut : tous)
                    familles    liste d'intitulés de famille                            (défaut : toutes)
@@ -56,7 +59,7 @@ PÉRIODES (calculées le jour de la génération)
     #         {"rapport": "chiffre_affaire",   "filtres": {"group_by": "region", "periode": "mois_precedent"}},
     #         {"rapport": "comparaison_ca",    "filtres": {"group_by": "commercial", "periode": "annee_en_cours"}},
     #         {"rapport": "balance",           "filtres": {"commercial": 5}},
-    #         {"rapport": "balance_agee"},
+    #         {"rapport": "balance_agee",      "filtres": {"par_commercial": True}},
     #         {"rapport": "valeur_stock",      "filtres": {"depots": ["SIEGE"], "familles": ["ACDELCO", "AJUSA"]}},
     #         {"rapport": "visite_client",     "filtres": {"client": "C0015"}},
     #         {"rapport": "produits_dormants", "filtres": {"mois": 12}},

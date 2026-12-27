@@ -29,6 +29,9 @@ const LISTES: Record<string, Record<string, string>> = {
   comparaison_ca: { ville: 'villes', famille: 'familles' },
 }
 
+export const VUE_COMMERCIAL = ['balance', 'balance_agee']
+export const vueCommercial = (p: Params) => lire(p, 'vue') === 'commercial'
+
 /** Filtres et commercial (co_no, directeur) du rapport `nom` lus dans l'URL. */
 export function filtresRapport(nom: string, p: Params) {
   const filtres: Record<string, unknown> = {}
@@ -39,5 +42,10 @@ export function filtresRapport(nom: string, p: Params) {
   // Un choix unique dans l'écran → liste d'une valeur pour l'API
   for (const [cle, filtre] of Object.entries(LISTES[nom] ?? {})) if (lire(p, cle)) filtres[filtre] = [lire(p, cle)]
   const commercial = lire(p, 'commercial')
+  // Balances (3, 9) : une ligne par client ; `vue=commercial` ajoute la colonne et le filtre Commercial
+  if (VUE_COMMERCIAL.includes(nom)) {
+    filtres.par_commercial = vueCommercial(p)
+    return { filtres, coNo: vueCommercial(p) && commercial ? [Number(commercial)] : [] }
+  }
   return { filtres, coNo: commercial ? [Number(commercial)] : [] }
 }

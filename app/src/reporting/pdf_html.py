@@ -501,8 +501,12 @@ def _comparaison(r, sections, au):
             kpis(items) + section(f"Comparaison par {un}", contenu, "▲ hausse · ▼ baisse, en % du CA de la période 1"))
 
 
-def _commercial(r, df) -> str:
-    return brut(df["Commercial"].iloc[0]) if r.filtres.get("commercial") is not None and len(df) else "Tous"
+def _vue(r, df) -> list:
+    """Pastilles des balances : une ligne par client, ou par client et par commercial (tous, ou celui choisi)."""
+    if "Commercial" not in df.columns:
+        return [("Vue", "Par client")]
+    choisi = r.filtres.get("commercial") is not None and len(df)
+    return [("Vue", "Client × commercial"), ("Commercial", brut(df["Commercial"].iloc[0]) if choisi else "Tous")]
 
 
 def _balance(r, sections, au):
@@ -515,7 +519,7 @@ def _balance(r, sections, au):
                                 "Totale": "Total", **{m: mois_court(m) for m in montants if m not in ("A Nouveau", "En Cours", "Totale")}},
                     dec={c: 0 for c in montants},
                     rendus={**{c: zero_gris for c in montants}, "Totale": lambda v, l: f"<b>{fr(float(v), 0)}</b>"},
-                    largeurs={**{c: 7 for c in montants}, "Totale": 8.5})
+                    largeurs={**{c: 7 for c in montants}, "Totale": 8.5, "Commercial": 12})   # nom du commercial sur une ligne
     n = t.get("nombre", 0)
     items = [("Clients avec un solde", fr(n, 0), f"{fr(len(df), 0)} lignes client × commercial" if len(df) != n else "clients distincts"),
              ("Solde total TTC", court(t.get("Totale", 0.0)), f"{fr(t.get('Totale', 0.0))} MAD"),
@@ -523,7 +527,7 @@ def _balance(r, sections, au):
              ("Dont mois en cours", court(t.get("En Cours", 0.0)), "factures du mois")]
     contenu = table(cols, df, total, libelle="Total", compte=nb(n, "client"), accent=accent, classe="serre") if len(df) else vide("Aucun solde client.")
     return ("Balance par client", f"Soldes clients au {au} · 6 derniers mois détaillés, antérieur en à-nouveau",
-            [("Commercial", _commercial(r, df)), ("Arrêtée au", au), ("Montants", "TTC")],
+            _vue(r, df) + [("Arrêtée au", au), ("Montants", "TTC")],
             kpis(items) + section("Balance par client", contenu, "soldes TTC restant dus, par mois de facturation, arrondis au dirham · — = rien à régler"))
 
 
@@ -543,12 +547,12 @@ def _balance_agee(r, sections, au):
     cols = colonnes(df, titres={"Ref Client": "Réf.", "Nom Client": "Nom client", "Totale": "Total", **{k: lib for k, lib, _ in tr}},
                     rendus={**{k: zero_gris for k, _, _ in tr}, "Totale": lambda v, l: f"<b>{fr(float(v))}</b>",
                             "Répartition": lambda v, l: pile([l[k] for k, _, _ in tr], [c for _, _, c in tr])},
-                    largeurs={**{k: 9.5 for k, _, _ in tr}, "Totale": 10.5, "Répartition": 11})
+                    largeurs={**{k: 9.5 for k, _, _ in tr}, "Totale": 10.5, "Répartition": 11, "Commercial": 13})
     if total is not None:
         total = pd.concat([total, pd.Series({"Répartition": None})])
     contenu = table(cols, df, total, libelle="Total", compte=nb(t.get('nombre', 0), "client"), accent=accent) if len(df) else vide("Aucun encours client.")
     return ("Balance âgée par client", f"Encours clients au {au} par tranche d'ancienneté",
-            [("Commercial", _commercial(r, df)), ("Arrêtée au", au), ("Montants", "TTC")],
+            _vue(r, df) + [("Arrêtée au", au), ("Montants", "TTC")],
             f'<div class="kpis">{tuiles}</div>'
             + section("Balance âgée par client", contenu, "ancienneté des factures non réglées, en jours depuis la date de facture · TTC"))
 
